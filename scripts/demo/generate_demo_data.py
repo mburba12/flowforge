@@ -446,7 +446,7 @@ class Demo:
         lines = [
             {
                 "description": f"Restock {p['id'][:6]}",
-                "quantity": str(rng.randint(20, 120) * SCALE),
+                "quantity": str(rng.randint(20, 120)),
                 "unit_price": money(p["cost"]),
                 "expense_account_id": self.acct("inventory"),
             }
