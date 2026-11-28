@@ -46,11 +46,22 @@ function query(params?: Params): string {
   return text ? `?${text}` : "";
 }
 
-export async function request<T>(method: string, path: string, body?: unknown, params?: Params): Promise<T> {
+/** What the server asks to be signed (21 CFR Part 11 mode). */
+export type SignatureRequest = { record_type: string; record_id: string; action: string; meaning: string; message: string };
+type SignatureHandler = (request: SignatureRequest) => Promise<string | null>;
+let signatureHandler: SignatureHandler | null = null;
+
+/** The signature dialog registers itself here; it returns a signature token, or null if cancelled. */
+export function setSignatureHandler(handler: SignatureHandler | null): void {
+  signatureHandler = handler;
+}
+
+export async function request<T>(method: string, path: string, body?: unknown, params?: Params, signature?: string): Promise<T> {
   const headers = new Headers({ accept: "application/json" });
   const session = readSession();
   if (session?.accessToken) headers.set("authorization", `Bearer ${session.accessToken}`);
   if (body !== undefined) headers.set("content-type", "application/json");
+  if (signature) headers.set("x-signature-token", signature);
   const response = await fetch(`/api/flowforge${path}${query(params)}`, {
     method,
     headers,
@@ -63,10 +74,18 @@ export async function request<T>(method: string, path: string, body?: unknown, p
     clearSession();
     if (!window.location.pathname.startsWith("/login")) window.location.assign("/login");
   }
-  if (!response.ok) {
-    const detail = payload && typeof payload === "object" && "detail" in payload ? (payload as { detail: unknown }).detail : payload;
-    throw new ApiError(response.status, describe(detail, response.status));
+  const detail = payload && typeof payload === "object" && "detail" in payload ? (payload as { detail: unknown }).detail : payload;
+  // Part 11 mode: the action needs an electronic signature; ask for it, then repeat the request once.
+  if (response.status === 428 && detail && typeof detail === "object" && (detail as { code?: string }).code === "signature_required") {
+    const needed = detail as SignatureRequest;
+    if (!signature && needed.record_id && signatureHandler) {
+      const token = await signatureHandler(needed);
+      if (token) return request<T>(method, path, body, params, token);
+      throw new ApiError(428, "Not signed, so nothing was changed.");
+    }
+    throw new ApiError(428, needed.message || "This action needs your electronic signature.");
   }
+  if (!response.ok) throw new ApiError(response.status, describe(detail, response.status));
   return payload as T;
 }
 

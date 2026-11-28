@@ -11,6 +11,7 @@ import { clearSession } from "@/lib/session";
 import { SectionFiles } from "@/release/files";
 import { post } from "@/release/client";
 import { useHidden, waitForPreferenceSaves } from "@/release/hooks";
+import { SignatureDialog } from "@/release/compliance";
 import { AccountGate, resetSecurity } from "@/release/security";
 
 /** Signed-in chrome: grouped sidebar (specialist tools folded away) and a slim top bar. */
@@ -88,6 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </header>
         <AccountGate>{children}</AccountGate>
+        <SignatureDialog />
       </div>
       {open ? <div className="navScrim" onClick={() => setOpen(false)} /> : null}
     </div>

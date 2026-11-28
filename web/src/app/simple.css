@@ -178,3 +178,17 @@ a.rwBtn { display: inline-flex; align-items: center; text-decoration: none; just
 .verifyBanner { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; border: 1px solid #b4882e; background: rgba(250, 204, 21, 0.08); font-size: 14px; }
 .botCheck:empty { display: none; }
 #security-card h3, [data-testid="security-card"] h3 { margin: 16px 0 6px; font-size: 15px; }
+
+/* 21 CFR Part 11: signature dialog, record history */
+.signatureBackdrop { position: fixed; inset: 0; z-index: 2000; background: rgba(2, 8, 20, 0.7); display: grid; place-items: center; padding: 16px; }
+.signatureDialog { width: min(520px, 100%); background: var(--panel, #0d1b2e); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: grid; gap: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.signatureDialog h2 { margin: 0; }
+.signatureDialog label { display: grid; gap: 4px; }
+.historyChanges { margin: 0; padding-left: 16px; font-size: 13px; }
+.historyChanges s { color: var(--muted); }
+@media print {
+  .side, .main > header, .noPrint, .navToggle, button { display: none !important; }
+  .main { margin: 0 !important; }
+  body { background: #fff !important; color: #000 !important; }
+  .rwCard { border: 1px solid #999 !important; break-inside: avoid; }
+}

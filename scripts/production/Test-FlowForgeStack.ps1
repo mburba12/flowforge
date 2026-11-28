@@ -54,6 +54,15 @@ Check "forced RLS on every tenant table" {
     if ($failures -ne "0") { throw "$failures tenant tables lack forced RLS or a policy" }
     "tenant tables=" + (Sql "SELECT count(DISTINCT table_name) FROM information_schema.columns WHERE table_schema='public' AND column_name='tenant_id'")
 }
+Check "record history on every tenant table" {
+    # 21 CFR Part 11 mode needs the history trigger on every business table, and audit
+    # records must be protected from edits and deletes.
+    $missing = Sql "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace AND n.nspname='public' JOIN pg_attribute a ON a.attrelid=c.oid AND a.attname='tenant_id' AND NOT a.attisdropped WHERE c.relkind='r' AND c.relname NOT IN ('record_history','record_history_seals','audit_entries','account_balances','inventory_balances','usage_days','user_preferences') AND NOT EXISTS (SELECT 1 FROM pg_trigger g WHERE g.tgrelid=c.oid AND g.tgname='ff_history')"
+    if ($missing -ne "0") { throw "$missing tenant tables have no record-history trigger (SELECT ff_install_history_triggers())" }
+    $protected = Sql "SELECT count(*) FROM pg_trigger g JOIN pg_class c ON c.oid=g.tgrelid WHERE g.tgname='ff_protect' AND c.relname IN ('audit_entries','record_history','record_history_seals','e_signatures')"
+    if ($protected -ne "4") { throw "audit records are not fully protected ($protected of 4)" }
+    "history triggers on every tenant table; audit records protected"
+}
 Check "runtime role restricted" {
     $role = Sql "SELECT concat_ws(',',rolsuper,rolbypassrls,rolcanlogin) FROM pg_roles WHERE rolname='flowforge_app'"
     if ($role -notin "f,f,t", "false,false,true") { throw "flowforge_app super,bypassrls,login=$role" }

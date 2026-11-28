@@ -28,6 +28,14 @@ from flowforge.accounts.policy import (
     enrollment_allows,
     owner_mfa_required,
 )
+from flowforge.compliance.esign import (
+    ESIGN_MARKER,
+    SIGN_ACTIONS,
+    read_token,
+    signature_required,
+    signing_target,
+)
+from flowforge.core.request_context import change_reason
 from flowforge.core.security import Principal, current_principal
 from flowforge.platform.approval import SELF_APPROVE, SELF_APPROVE_ROLE, set_request_permissions
 
@@ -315,6 +323,7 @@ RELEASE_MODULES = {
     "flowforge.connect.status",
     "flowforge.billing.routes",
     "flowforge.accounts.routes",
+    "flowforge.compliance.routes",
 }
 
 AUTHENTICATED = ""  # mapped, but any active user of the tenant may call it
@@ -486,6 +495,15 @@ POLICY: dict[str, str] = {
     "flowforge.accounts.routes:mfa_disable": AUTHENTICATED,
     "flowforge.accounts.routes:resend_verification": AUTHENTICATED,
     "flowforge.accounts.routes:change_password": AUTHENTICATED,
+    # 21 CFR Part 11
+    "flowforge.compliance.routes:sign": AUTHENTICATED,
+    "flowforge.compliance.routes:list_signatures": AUTHENTICATED,
+    "flowforge.compliance.routes:compliance_status": AUTHENTICATED,
+    "flowforge.compliance.routes:change_compliance": "users.manage",
+    "flowforge.compliance.routes:record_history": "audit.read",
+    "flowforge.compliance.routes:record_history_tables": "audit.read",
+    "flowforge.compliance.routes:export_record_history": "audit.read",
+    "flowforge.compliance.routes:verify_record_history": "audit.read",
 }
 
 # Endpoints anyone may call without signing in.
@@ -616,7 +634,9 @@ async def load_access(principal: Principal) -> set[str] | None:
                     "SELECT u.password_changed_at,"
                     " EXISTS (SELECT 1 FROM user_mfa m WHERE m.user_id = u.id"
                     "  AND m.tenant_id = u.tenant_id AND m.enabled_at IS NOT NULL),"
-                    " EXISTS (SELECT 1 FROM revoked_tokens r WHERE r.jti_hash = :j)"
+                    " EXISTS (SELECT 1 FROM revoked_tokens r WHERE r.jti_hash = :j),"
+                    " EXISTS (SELECT 1 FROM tenant_compliance c WHERE c.tenant_id = u.tenant_id"
+                    "  AND c.esign_required)"
                     " FROM users u JOIN tenants t ON t.id = u.tenant_id"
                     " WHERE u.id = :u AND u.tenant_id = :t AND u.is_active AND NOT u.is_deleted"
                     " AND NOT t.is_deleted AND t.status = 'active'"
@@ -626,7 +646,7 @@ async def load_access(principal: Principal) -> set[str] | None:
         ).first()
         if active is None:
             return None
-        changed_at, mfa_enabled, revoked = active
+        changed_at, mfa_enabled, revoked, esign_required = active
         if revoked:
             return None  # signed out
         if changed_at is not None and principal.issued_at is not None:
@@ -654,7 +674,35 @@ async def load_access(principal: Principal) -> set[str] | None:
             and codes & MFA_REQUIRED_FOR
         ):
             codes.add(ENROLLMENT_MARKER)
+        if esign_required:
+            codes.add(ESIGN_MARKER)
         return codes
+
+
+async def _require_signature(
+    request: Request, principal: Principal, target: tuple[str, str, str]
+) -> None:
+    """Part 11: a signing action needs a fresh, single-use electronic signature token."""
+    from flowforge.db.session import SessionLocal
+
+    token = request.headers.get("x-signature-token")
+    if not token:
+        raise signature_required(target)
+    data = read_token(token, principal.user_id, principal.tenant_id, target[1], target[2])
+    async with SessionLocal() as session:
+        used = await session.execute(
+            text(
+                "INSERT INTO revoked_tokens (jti_hash, expires_at)"
+                " VALUES (:h, now() + interval '1 day')"
+                " ON CONFLICT DO NOTHING RETURNING jti_hash"
+            ),
+            {"h": hashlib.sha256(("esign:" + str(data["jti"])).encode()).hexdigest()},
+        )
+        first_use = used.first() is not None
+        await session.commit()
+    if not first_use:
+        raise signature_required(target)
+    change_reason.set(f"Electronic signature {data['sid']}: {SIGN_ACTIONS[target[2]]}")
 
 
 async def enforce(
@@ -664,6 +712,8 @@ async def enforce(
     endpoint = request.scope.get("endpoint")
     key = endpoint_key(endpoint)
     set_request_permissions(frozenset())
+    # The reason a person gives for a change goes into the record history.
+    change_reason.set(request.headers.get("x-change-reason", "").strip()[:500])
     if key in PUBLIC:
         return
     required = POLICY.get(key, EXTENDED_POLICY.get(key))
@@ -685,6 +735,10 @@ async def enforce(
         required = DECISIONS[key][1]
     if required and required not in granted:
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"Missing permission: {required}")
+    if ESIGN_MARKER in granted:
+        target = signing_target(request)
+        if target is not None:
+            await _require_signature(request, principal, target)
     request.state.permissions = granted
     set_request_permissions(granted)
     from flowforge.billing.metering import count_request

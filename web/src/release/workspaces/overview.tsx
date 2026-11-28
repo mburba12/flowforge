@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AppIcon, type IconName } from "@/components/app-icon";
 
 import { get, money, openFile, type Row } from "../client";
+import { Part11Panels } from "../compliance";
 import { useHidden, useLoad, usePermissions } from "../hooks";
 import { ActionButton, Card, Grid, RequiresPermission, Table, Workspace, Badge, useActionLog } from "../ui";
 
@@ -159,6 +160,7 @@ export function AuditWorkspace() {
     <Workspace title="Audit trail" description="Every consequential change, with the acting user, newest first." accent="#64748b">
       <RequiresPermission permission="audit.read" area="The audit trail">
         <AuditEntries />
+        <Part11Panels />
       </RequiresPermission>
     </Workspace>
   );

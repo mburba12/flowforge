@@ -175,6 +175,16 @@ Change prices by changing costs or margin in `.env.production`
 The Cloudflare Pages site is in `website/` (see its README). Set `KROV_APP_URL` in
 `website/krov-config.js` to the tunnel address, then upload the folder to Pages.
 
+## 21 CFR Part 11 mode (optional)
+
+Turned on per workspace in Settings → Compliance (owner, password). History is written by
+the trigger `ff_history` on every tenant table; new tables in later migrations need
+`SELECT ff_install_history_triggers();` (`Test-FlowForgeStack.ps1` checks it). The API seals
+new history entries every 5 minutes (`FLOWFORGE_AUDIT_SEALING`, on in production) with a
+key derived from `FLOWFORGE_CREDENTIALS_KEY`: when rotating that key, keep the old one in
+`FLOWFORGE_CREDENTIALS_KEY_PREVIOUS` so older seals stay verifiable. Audit trail → Check
+now verifies everything. Validation and procedures: `docs/part11/`.
+
 ## Public address (Cloudflare Tunnel)
 
 The app is branded **Krov WorkAgent** (internal names, folders and scripts keep

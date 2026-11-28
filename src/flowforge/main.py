@@ -15,6 +15,8 @@ from flowforge.accounts.routes import signout as account_signout_router
 from flowforge.api.router import api_router, extended_router
 from flowforge.billing import router as billing_router
 from flowforge.billing import scheduler as billing_scheduler
+from flowforge.compliance import seals as compliance_seals
+from flowforge.compliance.routes import router as compliance_router
 from flowforge.connect import router as connect_router
 from flowforge.integration.router import router as phase1_router
 from flowforge.phase2a.router import router as phase2a_router
@@ -67,7 +69,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     except Exception:  # noqa: BLE001 - never block startup; health checks report the database
         logger.exception("RBAC standard role synchronisation failed")
     # Usage metering, monthly invoices and automatic charges (on in production).
-    async with billing_scheduler.running():
+    async with billing_scheduler.running(), compliance_seals.running():
         yield
 
 
@@ -187,6 +189,7 @@ app.include_router(billing_router)
 app.include_router(account_public_router)
 app.include_router(account_signout_router)
 app.include_router(account_me_router)
+app.include_router(compliance_router)
 app.include_router(api_router)
 app.include_router(extended_router)
 app.include_router(phase1_router)

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.session import SessionTransaction
 
 from flowforge.core.config import settings
+from flowforge.core.request_context import change_reason
 from flowforge.core.security import (
     Principal,
     current_principal,
@@ -67,12 +68,18 @@ def install_transaction_tenant_context(
                     'app.current_user_id',
                     :user_id,
                     true
+                ),
+                set_config(
+                    'app.change_reason',
+                    :reason,
+                    true
                 )
             """
         ),
         {
             "tenant_id": str(tenant_id),
             "user_id": str(user_id),
+            "reason": change_reason.get(),
         },
     )
 

@@ -1,3 +1,6 @@
+from typing import Any
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -54,8 +57,16 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     mail_from: str = ""
     mail_outbox: str = "var/mail-outbox"
+    # Record-history sealing (tamper evidence): "on", "off", or "" (= on in production).
+    audit_sealing: str = ""
     # Largest uploaded file, in bytes.
     upload_max_bytes: int = 20 * 1024 * 1024
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _strip(cls, value: Any) -> Any:
+        # A setting of only spaces means "not set" (rehearsals pass " " to switch keys off).
+        return value.strip() if isinstance(value, str) else value
 
 
 settings = Settings()

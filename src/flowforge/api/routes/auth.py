@@ -157,7 +157,12 @@ async def _user_if_password_matches(
             User.tenant_id == tenant_id, User.email == email.lower(), User.is_active.is_(True)
         )
     )
-    if user is None or not await verify_password_async(password, user.password_hash):
+    if user is None:
+        return None
+    if not await verify_password_async(password, user.password_hash):
+        # Attempted unauthorized use is recorded for the workspace (21 CFR 11.300(d)).
+        await record_change(db, tenant_id, None, "sign_in_failed", "user", str(user.id))
+        await db.commit()
         return None
     return user
 

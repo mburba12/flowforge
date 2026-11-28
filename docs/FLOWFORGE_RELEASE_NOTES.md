@@ -5,6 +5,24 @@ Sign in at **http://127.0.0.1:3000**. Every workspace is under the left-hand men
 permission they need; every business rule is enforced by the server, so the UI can
 never bypass it.
 
+## New: optional 21 CFR Part 11 mode
+
+For businesses with FDA-regulated records. **Off unless an owner turns it on** in
+Settings → Compliance: 21 CFR Part 11 (password confirmation). When on:
+* the database records every create, change and delete with server time, the person, the
+  old and new values and the reason, sealed so tampering is detectable (Audit trail →
+  Record history, Export, Print, Check now);
+* approve, post, close, release, reject and similar actions ask for an **electronic
+  signature**: re-enter your password (and authenticator code), and the printed name,
+  date and time and meaning are recorded with the record.
+For everyone: audit entries can't be edited or deleted, and failed sign-ins are recorded.
+Validation plan, traceability matrix, procedure templates and the FDA certification
+letter template: `docs/part11/`.
+
+**Fixed:** payroll could make net pay a cent too high when a tax was exactly half a cent
+(the run then could not post); two postings to the same account at once could fail;
+two orders reserving the same products at once could block each other.
+
 ## New: security
 
 * **Two-step sign-in.** Settings → Your sign-in security → Set up: scan the setup key into an

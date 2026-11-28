@@ -48,14 +48,16 @@ function Step([string]$Id, [string]$Name, [scriptblock]$Body) {
 $env:FF_WEB_PORT = "3300"; $env:FF_API_PORT = "8300"; $env:FF_DB_PORT = "5436"
 # Never start the public tunnel for a rehearsal (it would share live traffic): the shell
 # values override COMPOSE_PROFILES / FLOWFORGE_TUNNEL_TOKEN from .env.production.
-$env:COMPOSE_PROFILES = "rehearsal-no-tunnel"; $env:FLOWFORGE_TUNNEL_TOKEN = ""
+# PowerShell deletes a variable set to "" (and compose would then use .env.production),
+# so "off" values are a single space; the API strips whitespace from every setting.
+$env:COMPOSE_PROFILES = "rehearsal-no-tunnel"; $env:FLOWFORGE_TUNNEL_TOKEN = " "
 # The signed-in browser tests sign in far more often than the public limits allow.
 $env:FLOWFORGE_RATE_LIMITS = "off"
 # Never bill, email or charge anyone from a rehearsal copy of production.
-$env:FLOWFORGE_BILLING = "off"; $env:FLOWFORGE_STRIPE_SECRET_KEY = ""; $env:FLOWFORGE_SMTP_HOST = ""
+$env:FLOWFORGE_BILLING = "off"; $env:FLOWFORGE_STRIPE_SECRET_KEY = " "; $env:FLOWFORGE_SMTP_HOST = " "
 # The browser tests create their own workspace and owner (no authenticator app, no inbox).
 $env:FLOWFORGE_REQUIRE_OWNER_MFA = "off"; $env:FLOWFORGE_REQUIRE_VERIFIED_EMAIL = "off"; $env:FLOWFORGE_ALLOW_BOOTSTRAP = "on"
-$env:FLOWFORGE_TURNSTILE_SITE_KEY = ""; $env:FLOWFORGE_TURNSTILE_SECRET = ""
+$env:FLOWFORGE_TURNSTILE_SITE_KEY = " "; $env:FLOWFORGE_TURNSTILE_SECRET = " "
 # Rehearse moving every stored secret to a brand-new dedicated key (R07b); the
 # production key settings are kept as the "previous" keys so old values stay readable.
 $rehearsalCfg = Read-FFEnvFile $envFile
