@@ -52,24 +52,25 @@ async def main() -> None:
                     display_name=display_name,
                 ),
             )
-            owner_id = owner.id
+            owner_id, demo_id = owner.id, demo.id
         else:
-            await enter_tenant_context(db, demo.id)
+            demo_id = demo.id
+            await enter_tenant_context(db, demo_id)
             existing = await db.scalar(
-                select(User).where(User.tenant_id == demo.id, User.email == EMAIL)
+                select(User).where(User.tenant_id == demo_id, User.email == EMAIL)
             )
             if existing is None:
                 sys.exit(f"{SLUG} exists but {EMAIL} is not its owner")
             owner_id = existing.id
             await db.rollback()
 
-        await enter_tenant_context(db, demo.id)
+        await enter_tenant_context(db, demo_id)
         owner = await db.get(User, owner_id)
         assert owner is not None
         owner.password_hash = password_hash  # same password as the source workspace
         owner.email_verified_at = owner.email_verified_at or datetime.now(UTC)
         await db.commit()
-        print(f"{demo.id} {owner_id}")
+        print(f"{demo_id} {owner_id}")
 
 
 if __name__ == "__main__":
