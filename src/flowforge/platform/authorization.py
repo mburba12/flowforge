@@ -647,7 +647,12 @@ async def load_access(principal: Principal) -> set[str] | None:
             {"u": principal.user_id, "t": principal.tenant_id},
         )
         codes = {row[0] for row in rows}
-        if not mfa_enabled and not principal.mfa and owner_mfa_required() and codes & MFA_REQUIRED_FOR:
+        if (
+            not mfa_enabled
+            and not principal.mfa
+            and owner_mfa_required()
+            and codes & MFA_REQUIRED_FOR
+        ):
             codes.add(ENROLLMENT_MARKER)
         return codes
 

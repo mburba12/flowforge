@@ -25,21 +25,20 @@ def calculate_payroll(
     employee_tax_rate: Decimal,
     employer_tax_rate: Decimal,
 ) -> PayrollResult:
+    def cents(value: Decimal) -> Decimal:
+        return value.quantize(MONEY, rounding=ROUND_HALF_UP)
+
+    # Round every component first, then derive net pay from the rounded amounts, so that
+    # gross = employee taxes + deductions + net to the cent (the posted journal balances).
     regular = regular_hours * hourly_rate
     overtime = overtime_hours * hourly_rate * Decimal("1.5")
-    gross = regular + overtime + bonus
-    taxable = max(gross - pretax_deductions, Decimal("0"))
-    employee_tax = taxable * employee_tax_rate
-    employer_tax = taxable * employer_tax_rate
-    net = gross - pretax_deductions - employee_tax - posttax_deductions
+    gross = cents(regular + overtime + bonus)
+    pretax = cents(pretax_deductions)
+    posttax = cents(posttax_deductions)
+    taxable = max(gross - pretax, Decimal("0"))
+    employee_tax = cents(taxable * employee_tax_rate)
+    employer_tax = cents(taxable * employer_tax_rate)
+    net = gross - pretax - employee_tax - posttax
     if net < 0:
         raise ValueError("Payroll deductions exceed gross pay")
-    return PayrollResult(
-        gross.quantize(MONEY, rounding=ROUND_HALF_UP),
-        pretax_deductions.quantize(MONEY, rounding=ROUND_HALF_UP),
-        taxable.quantize(MONEY, rounding=ROUND_HALF_UP),
-        employee_tax.quantize(MONEY, rounding=ROUND_HALF_UP),
-        posttax_deductions.quantize(MONEY, rounding=ROUND_HALF_UP),
-        net.quantize(MONEY, rounding=ROUND_HALF_UP),
-        employer_tax.quantize(MONEY, rounding=ROUND_HALF_UP),
-    )
+    return PayrollResult(gross, pretax, taxable, employee_tax, posttax, net, employer_tax)

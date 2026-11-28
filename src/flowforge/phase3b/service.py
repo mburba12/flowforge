@@ -254,7 +254,10 @@ class CommerceService:
             raise Phase3BError("Order is not reservable")
 
         line_statement = select(SalesOrderLine).where(SalesOrderLine.order_id == order.id)
-        lines = list((await self.db.scalars(line_statement)).all())
+        # Lock stock rows in one fixed order (by product) so concurrent orders cannot deadlock.
+        lines = sorted(
+            (await self.db.scalars(line_statement)).all(), key=lambda line: str(line.product_id)
+        )
 
         if not lines:
             raise Phase3BError("Order has no lines")
@@ -326,10 +329,11 @@ class CommerceService:
         customer = await self.db.get(CustomerProfile, o.customer_id)
         if customer is None:
             raise Phase3BError("Customer profile was not found")
-        lines = list(
+        lines = sorted(
             (
                 await self.db.scalars(select(SalesOrderLine).where(SalesOrderLine.order_id == o.id))
-            ).all()
+            ).all(),
+            key=lambda line: str(line.product_id),  # fixed lock order (see reserve)
         )
         cost = Decimal("0")
         cogs_by_account: dict[tuple[UUID, UUID], Decimal] = {}

@@ -2,9 +2,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import Account, AccountBalance, AccountingPeriod, JournalEntry, JournalLine
@@ -62,30 +63,42 @@ async def _apply_to_balances(
     period_id: UUID,
     lines: Sequence[JournalLine],
 ) -> None:
+    """Add the lines to the per-account period balances.
+
+    One atomic upsert per account (INSERT ... ON CONFLICT DO UPDATE): two postings that
+    create the same account's balance row at the same moment no longer collide, and
+    accounts are always updated in the same order (by id), so concurrent postings cannot
+    deadlock on each other's balance rows.
+    """
+    totals: dict[UUID, tuple[Decimal, Decimal]] = {}
     for line in lines:
-        balance = await db.scalar(
-            select(AccountBalance)
-            .where(
-                AccountBalance.tenant_id == tenant_id,
-                AccountBalance.ledger_id == ledger_id,
-                AccountBalance.period_id == period_id,
-                AccountBalance.account_id == line.account_id,
-            )
-            .with_for_update()
+        debit, credit = totals.get(line.account_id, (Decimal("0"), Decimal("0")))
+        totals[line.account_id] = (debit + line.debit, credit + line.credit)
+    table = AccountBalance.__table__
+    for account_id in sorted(totals, key=str):
+        debit, credit = totals[account_id]
+        statement = pg_insert(AccountBalance).values(
+            id=uuid4(),
+            tenant_id=tenant_id,
+            ledger_id=ledger_id,
+            period_id=period_id,
+            account_id=account_id,
+            debit_total=debit,
+            credit_total=credit,
         )
-        if balance is None:
-            balance = AccountBalance(
-                tenant_id=tenant_id,
-                ledger_id=ledger_id,
-                period_id=period_id,
-                account_id=line.account_id,
-                debit_total=Decimal("0"),
-                credit_total=Decimal("0"),
+        await db.execute(
+            statement.on_conflict_do_update(
+                constraint="uq_account_balance",
+                set_={
+                    "debit_total": table.c.debit_total + statement.excluded.debit_total,
+                    "credit_total": table.c.credit_total + statement.excluded.credit_total,
+                },
             )
-            db.add(balance)
-            await db.flush()
-        balance.debit_total += line.debit
-        balance.credit_total += line.credit
+        )
+    # Balances changed in the database directly; reload any loaded in this session.
+    for obj in list(db.identity_map.values()):
+        if isinstance(obj, AccountBalance):
+            db.expire(obj)
 
 
 async def post_system_journal(
