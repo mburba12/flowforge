@@ -656,7 +656,11 @@ class Demo:
             ]
         )
         self.runs.append(
-            (run["id"], month, sum((Decimal(str(w.get("employee_taxes", 0) or 0)) for w in workers), Decimal(0)))
+            (
+                run["id"],
+                month,
+                sum((Decimal(str(w.get("employee_taxes", 0) or 0)) for w in workers), Decimal(0)),
+            )
         )
 
     async def payroll(self) -> None:
