@@ -3,6 +3,7 @@
 import { FilesWorkspace } from "../files";
 import { AdminWorkspace } from "./admin";
 import { BankingWorkspace } from "./banking";
+import { DocControlWorkspace } from "./doc-control";
 import { FinanceWorkspace } from "./finance";
 import { InventoryWorkspace } from "./inventory";
 import { AuditWorkspace, DashboardWorkspace } from "./overview";
@@ -29,6 +30,7 @@ const WORKSPACES: Record<string, () => React.JSX.Element> = {
   shipping: ShippingWorkspace,
   documents: FilesWorkspace,
   plan: PlanWorkspace,
+  "doc-control": DocControlWorkspace,
 };
 
 export function ReleaseWorkspace({ slug }: { slug: string }) {

@@ -49,6 +49,7 @@ RELEASE_WORKSPACES = {
     "banking": "banking",
     "shipping": "shipping",
     "account": "plan",
+    "doccontrol": "doc-control",
 }
 # Extended operations and tables: workspace by permission domain.
 EXTENDED_WORKSPACES = {

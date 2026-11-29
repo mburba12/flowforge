@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { BotCheck } from "@/components/bot-check";
 import { readSession } from "@/lib/session";
 import { clearFragment, finishSignIn, fragmentValues, messageFrom, postJson, readJson } from "@/lib/signin";
+import { HOME, PRODUCT_LOGO, PRODUCT_NAME } from "@/lib/edition";
 
 const PLANS = [
   { code: "starter", name: "Starter", price: "$199", detail: "up to 5 people" },
@@ -33,7 +34,7 @@ export default function SignupPage() {
 
   useEffect(() => {
     if (readSession()?.accessToken) {
-      router.replace("/modules/dashboard" as never);
+      router.replace(HOME as never);
       return;
     }
     // From the website's Sign up page (address fragment, never sent to a server).
@@ -72,7 +73,7 @@ export default function SignupPage() {
       const payload = await readJson(response);
       if (!response.ok) throw new Error(messageFrom(payload, `Sign-up failed (${response.status}).`));
       await finishSignIn(payload);
-      router.replace("/modules/dashboard" as never);
+      router.replace(HOME as never);
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to create the account.");
@@ -86,10 +87,10 @@ export default function SignupPage() {
       <section className="loginCard" aria-labelledby="signup-title">
         <div className="loginBrand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/krov-workagent-logo.svg" alt="Krov WorkAgent" width={230} height={40} />
+          <img src={PRODUCT_LOGO} alt={PRODUCT_NAME} width={230} height={40} />
         </div>
         <h1 id="signup-title">Create your account</h1>
-        <p>Your own Krov WorkAgent workspace. Every plan includes every feature, billed monthly; moving your data in is free and you can change plans any time.</p>
+        <p>Your own {PRODUCT_NAME} workspace. Every plan includes every feature, billed monthly; moving your data in is free and you can change plans any time.</p>
         <form onSubmit={submit} noValidate data-testid="signup-form">
           <label htmlFor="plan">Plan</label>
           <select id="plan" value={plan} onChange={(e) => setPlan(e.target.value)} disabled={busy} data-testid="signup-plan">

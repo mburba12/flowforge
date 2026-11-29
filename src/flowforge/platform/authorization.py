@@ -56,6 +56,16 @@ CATALOG: dict[str, str] = {
     "documents.manage": "Manage documents",
     "documents.read": "View and download uploaded files",
     "documents.upload": "Upload files (invoices, receipts, contracts) in any section",
+    # document control (ISO 13485 4.2.4 / 4.2.5 / 6.2, 21 CFR Part 11)
+    "doccontrol.read": (
+        "View controlled documents, revisions, change orders and training; review, comment"
+        " and confirm their own read-and-understood training"
+    ),
+    "doccontrol.write": "Draft controlled documents, revisions and change orders and route them",
+    "doccontrol.approve": (
+        "Approve (with electronic signature), release and retire controlled documents"
+    ),
+    "doccontrol.setup": "Set up document types, numbering, review intervals and retention",
     # connections
     "account.billing.read": "See the workspace's usage, estimated bill and invoices",
     "account.billing.manage": "Change the plan, add or remove the card on file and pay invoices",
@@ -242,6 +252,7 @@ DECISION_VALUES = {
 
 _READ = {c for c in CATALOG if c.endswith(".read")} - {"audit.read", "account.billing.read"}
 _APPROVE = {
+    "doccontrol.approve",
     "ap.po.approve",
     "gl.journal.approve",
     "gl.journal.post",
@@ -250,6 +261,7 @@ _APPROVE = {
     "workforce.approve",
 }
 _CLERK_WRITE = {
+    "doccontrol.write",
     "masterdata.write",
     "gl.journal.write",
     "ap.vendor.write",
@@ -327,6 +339,7 @@ RELEASE_MODULES = {
     "flowforge.billing.routes",
     "flowforge.accounts.routes",
     "flowforge.compliance.routes",
+    "flowforge.doccontrol.routes",
     "flowforge.assistant.routes",
     "flowforge.demo.routes",
 }
@@ -512,6 +525,59 @@ POLICY: dict[str, str] = {
     "flowforge.compliance.routes:record_history_tables": "audit.read",
     "flowforge.compliance.routes:export_record_history": "audit.read",
     "flowforge.compliance.routes:verify_record_history": "audit.read",
+    # document control (approvals also check doccontrol.approve and are e-signed)
+    "flowforge.doccontrol.routes:overview": "doccontrol.read",
+    "flowforge.doccontrol.routes:people": "doccontrol.read",
+    "flowforge.doccontrol.routes:list_types": "doccontrol.read",
+    "flowforge.doccontrol.routes:list_documents": "doccontrol.read",
+    "flowforge.doccontrol.routes:get_document": "doccontrol.read",
+    "flowforge.doccontrol.routes:export_document": "doccontrol.read",
+    "flowforge.doccontrol.routes:reviews_due": "doccontrol.read",
+    "flowforge.doccontrol.routes:get_revision": "doccontrol.read",
+    "flowforge.doccontrol.routes:revision_redline": "doccontrol.read",
+    "flowforge.doccontrol.routes:comment_revision": "doccontrol.read",
+    "flowforge.doccontrol.routes:list_tasks": "doccontrol.read",
+    "flowforge.doccontrol.routes:approve_task": "doccontrol.read",
+    "flowforge.doccontrol.routes:reject_task": "doccontrol.read",
+    "flowforge.doccontrol.routes:list_change_orders": "doccontrol.read",
+    "flowforge.doccontrol.routes:get_change_order": "doccontrol.read",
+    "flowforge.doccontrol.routes:comment_change_order": "doccontrol.read",
+    "flowforge.doccontrol.routes:list_training": "doccontrol.read",
+    "flowforge.doccontrol.routes:acknowledge_training": "doccontrol.read",
+    "flowforge.doccontrol.routes:create_document": "doccontrol.write",
+    "flowforge.doccontrol.routes:update_document": "doccontrol.write",
+    "flowforge.doccontrol.routes:start_revision": "doccontrol.write",
+    "flowforge.doccontrol.routes:periodic_review": "doccontrol.write",
+    "flowforge.doccontrol.routes:add_link": "doccontrol.write",
+    "flowforge.doccontrol.routes:remove_link": "doccontrol.write",
+    "flowforge.doccontrol.routes:update_revision": "doccontrol.write",
+    "flowforge.doccontrol.routes:upload_revision_file": "doccontrol.write",
+    "flowforge.doccontrol.routes:remove_revision_file": "doccontrol.write",
+    "flowforge.doccontrol.routes:submit_revision": "doccontrol.write",
+    "flowforge.doccontrol.routes:withdraw_revision": "doccontrol.write",
+    "flowforge.doccontrol.routes:resolve_comment": "doccontrol.write",
+    "flowforge.doccontrol.routes:create_change_order": "doccontrol.write",
+    "flowforge.doccontrol.routes:update_change_order": "doccontrol.write",
+    "flowforge.doccontrol.routes:add_change_order_item": "doccontrol.write",
+    "flowforge.doccontrol.routes:remove_change_order_item": "doccontrol.write",
+    "flowforge.doccontrol.routes:submit_change_order": "doccontrol.write",
+    "flowforge.doccontrol.routes:withdraw_change_order": "doccontrol.write",
+    "flowforge.doccontrol.routes:cancel_change_order": "doccontrol.write",
+    "flowforge.doccontrol.routes:add_training_requirement": "doccontrol.write",
+    "flowforge.doccontrol.routes:remove_training_requirement": "doccontrol.write",
+    "flowforge.doccontrol.routes:obsolete_document": "doccontrol.approve",
+    "flowforge.doccontrol.routes:release_revision": "doccontrol.approve",
+    "flowforge.doccontrol.routes:reassign_task": "doccontrol.approve",
+    "flowforge.doccontrol.routes:create_type": "doccontrol.setup",
+    "flowforge.doccontrol.routes:update_type": "doccontrol.setup",
+    "flowforge.doccontrol.routes:import_template": "doccontrol.setup",
+    "flowforge.doccontrol.routes:preview_import": "doccontrol.setup",
+    "flowforge.doccontrol.routes:create_import": "doccontrol.setup",
+    "flowforge.doccontrol.routes:list_imports": "doccontrol.read",
+    "flowforge.doccontrol.routes:get_import": "doccontrol.read",
+    "flowforge.doccontrol.routes:upload_import_files": "doccontrol.setup",
+    "flowforge.doccontrol.routes:certify_import": "doccontrol.approve",
+    "flowforge.doccontrol.routes:cancel_import": "doccontrol.setup",
     # Krov AI: anyone signed in; its lookups use the person's own permissions.
     "flowforge.assistant.routes:status": AUTHENTICATED,
     "flowforge.assistant.routes:chat": AUTHENTICATED,

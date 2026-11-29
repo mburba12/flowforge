@@ -21,6 +21,7 @@ from flowforge.compliance.routes import router as compliance_router
 from flowforge.connect import router as connect_router
 from flowforge.demo import pool as demo_pool
 from flowforge.demo.routes import router as demo_router
+from flowforge.doccontrol.routes import router as doccontrol_router
 from flowforge.integration.router import router as phase1_router
 from flowforge.phase2a.router import router as phase2a_router
 from flowforge.phase2b.posting import PostingError
@@ -197,6 +198,7 @@ app.include_router(account_public_router)
 app.include_router(account_signout_router)
 app.include_router(account_me_router)
 app.include_router(compliance_router)
+app.include_router(doccontrol_router)
 app.include_router(assistant_router)
 app.include_router(demo_router)
 app.include_router(api_router)

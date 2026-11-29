@@ -8,6 +8,7 @@ import { BotCheck } from "@/components/bot-check";
 import { clearSession } from "@/lib/session";
 import { finishSignIn, messageFrom, postJson, readJson } from "@/lib/signin";
 import { DEMO_KEY, demoKey } from "@/release/demo";
+import { HOME } from "@/lib/edition";
 
 /**
  * "Try the demo" from the website: the visitor gets their own made-up company, already
@@ -33,7 +34,7 @@ export default function DemoPage() {
         });
         if (response.ok) {
           await enterDemo(await readJson(response));
-          router.replace("/modules/dashboard" as never);
+          router.replace(HOME as never);
           return;
         }
         localStorage.removeItem(DEMO_KEY); // expired: start a new one
@@ -58,7 +59,7 @@ export default function DemoPage() {
           ),
         );
       await enterDemo(payload);
-      router.replace("/modules/dashboard" as never);
+      router.replace(HOME as never);
       router.refresh();
     } catch (cause) {
       setError(

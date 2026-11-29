@@ -5,6 +5,7 @@ import { FormEvent, useState } from "react";
 
 import { BotCheck } from "@/components/bot-check";
 import { messageFrom, postJson, readJson } from "@/lib/signin";
+import { PRODUCT_LOGO, PRODUCT_NAME } from "@/lib/edition";
 
 /** Ask for a password reset link (the answer never reveals whether an email has an account). */
 export default function ForgotPasswordPage() {
@@ -36,7 +37,7 @@ export default function ForgotPasswordPage() {
       <section className="loginCard" aria-labelledby="forgot-title">
         <div className="loginBrand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/krov-workagent-logo.svg" alt="Krov WorkAgent" width={230} height={40} />
+          <img src={PRODUCT_LOGO} alt={PRODUCT_NAME} width={230} height={40} />
         </div>
         <h1 id="forgot-title">Reset your password</h1>
         {sent ? (

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { readSession } from "@/lib/session";
 import { clearFragment, finishSignIn, fragmentValues, messageFrom, postJson, readJson } from "@/lib/signin";
+import { DOC_CONTROL_ONLY, HOME, PRODUCT_LOGO, PRODUCT_NAME } from "@/lib/edition";
 
 type Workspace = { slug: string; name: string };
 
@@ -25,7 +26,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (readSession()?.accessToken) {
-      router.replace("/modules/dashboard" as never);
+      router.replace(HOME as never);
       return;
     }
     // From the website's Log in page: the email arrives in the address fragment.
@@ -68,7 +69,7 @@ export default function LoginPage() {
         return;
       }
       await finishSignIn(payload);
-      router.replace("/modules/dashboard" as never);
+      router.replace(HOME as never);
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to sign in.");
@@ -92,7 +93,7 @@ export default function LoginPage() {
       }
       if (!response.ok) throw new Error(messageFrom(payload, "That code is not right."));
       await finishSignIn(payload);
-      router.replace("/modules/dashboard" as never);
+      router.replace(HOME as never);
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to sign in.");
@@ -107,10 +108,10 @@ export default function LoginPage() {
         <section className="loginCard" aria-labelledby="code-title">
           <div className="loginBrand">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/krov-workagent-logo.svg" alt="Krov WorkAgent" width={230} height={40} />
+            <img src={PRODUCT_LOGO} alt={PRODUCT_NAME} width={230} height={40} />
           </div>
           <h1 id="code-title">Enter your code</h1>
-          <p>Open your authenticator app and type the 6-digit code for Krov WorkAgent. Lost your phone? Type one of your recovery codes instead.</p>
+          <p>Open your authenticator app and type the 6-digit code for {PRODUCT_NAME}. Lost your phone? Type one of your recovery codes instead.</p>
           <form onSubmit={submitCode} noValidate data-testid="mfa-form">
             <label htmlFor="code">Code</label>
             <input id="code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required disabled={busy} autoFocus />
@@ -134,11 +135,11 @@ export default function LoginPage() {
       <section className="loginCard" aria-labelledby="login-title">
         <div className="loginBrand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/krov-workagent-logo.svg" alt="Krov WorkAgent" width={230} height={40} />
+          <img src={PRODUCT_LOGO} alt={PRODUCT_NAME} width={230} height={40} />
         </div>
-        <span className="loginTag">One platform. Every business operation.</span>
+        <span className="loginTag">{DOC_CONTROL_ONLY ? "Controlled documents. Signed decisions." : "One platform. Every business operation."}</span>
         <h1 id="login-title">Sign in</h1>
-        <p>Sign in to your Krov WorkAgent workspace.</p>
+        <p>Sign in to your {PRODUCT_NAME} workspace.</p>
         <form onSubmit={submit} noValidate>
           <label htmlFor="email">Email</label>
           <input ref={emailRef} id="email" type="email" value={email} onChange={(e) => { setEmail(e.target.value); setWorkspaces([]); setWorkspace(""); }} autoComplete="username" required disabled={busy} />
@@ -173,7 +174,7 @@ export default function LoginPage() {
           <Link href={"/forgot-password" as never}>Forgot your password?</Link>
         </p>
         <p className="loginAlt">
-          New to Krov WorkAgent? <Link href={"/signup" as never}>Create an account</Link>
+          New to {PRODUCT_NAME}? <Link href={"/signup" as never}>Create an account</Link>
         </p>
       </section>
     </main>

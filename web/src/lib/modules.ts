@@ -1,4 +1,5 @@
 import type { IconName } from "@/components/app-icon";
+import { DOC_CONTROL_ONLY } from "@/lib/edition";
 
 /**
  * Sidebar: everyday work in a few plain-language groups; specialist tools under "More tools"
@@ -8,7 +9,7 @@ import type { IconName } from "@/components/app-icon";
 export type NavItem = readonly [slug: string, label: string, icon: IconName];
 export type NavGroup = { label: string | null; items: readonly NavItem[]; collapsed?: boolean };
 
-export const navGroups: readonly NavGroup[] = [
+const fullNav: readonly NavGroup[] = [
   { label: null, items: [["dashboard", "Home", "dashboard"]] },
   {
     label: "Money",
@@ -43,6 +44,10 @@ export const navGroups: readonly NavGroup[] = [
     ],
   },
   {
+    label: "Quality",
+    items: [["doc-control", "Document control", "documents"]],
+  },
+  {
     label: null,
     items: [
       ["documents", "Files", "documents"],
@@ -74,6 +79,15 @@ export const navGroups: readonly NavGroup[] = [
     ],
   },
 ];
+
+/** Krov Document Control (NEXT_PUBLIC_EDITION=doc-control): only what document control needs. */
+const docControlNav: readonly NavGroup[] = [
+  { label: "Quality", items: [["doc-control", "Document control", "documents"]] },
+  { label: "Records", items: [["audit", "Audit trail", "audit"]] },
+  { label: null, items: [["settings", "Settings", "settings"]] },
+];
+
+export const navGroups: readonly NavGroup[] = DOC_CONTROL_ONLY ? docControlNav : fullNav;
 
 /** Never hidden, so hidden sections can always be shown again (Settings → Customize). */
 export const ALWAYS_SHOWN = new Set(["settings"]);

@@ -1,0 +1,95 @@
+# Krov Document Control: the document-control edition of Krov WorkAgent, on one computer.
+# Started by start-windows.cmd / start-mac-linux.sh (which create .env with random secrets).
+# Everything stays on this computer: the web app listens on 127.0.0.1 only.
+name: krov-doccontrol
+
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: flowforge
+      POSTGRES_USER: flowforge_owner
+      POSTGRES_PASSWORD: ${KDC_DB_OWNER_PASSWORD:?run the start script first}
+      FLOWFORGE_APP_DB_PASSWORD: ${KDC_APP_DB_PASSWORD:?run the start script first}
+    volumes:
+      - kdc_pgdata:/var/lib/postgresql/data
+      - ${KDC_SOURCE:-../..}/infra/production/db-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flowforge_owner -d flowforge"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  migrate:
+    build: ${KDC_SOURCE:-../..}
+    image: krov-doccontrol-api:local
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    environment:
+      ALEMBIC_DATABASE_URL: postgresql+asyncpg://flowforge_owner:${KDC_DB_OWNER_PASSWORD}@db:5432/flowforge
+      FLOWFORGE_DATABASE_URL: postgresql+asyncpg://flowforge_owner:${KDC_DB_OWNER_PASSWORD}@db:5432/flowforge
+      FLOWFORGE_JWT_SECRET: ${KDC_JWT_SECRET:?run the start script first}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build: ${KDC_SOURCE:-../..}
+    image: krov-doccontrol-api:local
+    environment:
+      # production behaviour: tamper-evident record history, rate limits, secure defaults
+      FLOWFORGE_ENV: production
+      FLOWFORGE_DATABASE_URL: postgresql+asyncpg://flowforge_app:${KDC_APP_DB_PASSWORD}@db:5432/flowforge
+      FLOWFORGE_JWT_SECRET: ${KDC_JWT_SECRET}
+      FLOWFORGE_ACCESS_TOKEN_MINUTES: "30"
+      FLOWFORGE_PUBLIC_URL: http://localhost:${KDC_PORT:-3100}
+      FLOWFORGE_SUPPORT_OUTBOX: /data/support-outbox
+      FLOWFORGE_MAIL_OUTBOX: /data/mail-outbox
+      # a local evaluation copy: no card billing, no outgoing email, no AI assistant;
+      # two-step sign-in is optional (turn it on with KDC_REQUIRE_OWNER_MFA=on)
+      FLOWFORGE_BILLING: "off"
+      FLOWFORGE_REQUIRE_VERIFIED_EMAIL: "off"
+      FLOWFORGE_REQUIRE_OWNER_MFA: ${KDC_REQUIRE_OWNER_MFA:-off}
+      FLOWFORGE_ASSISTANT: "off"
+      FLOWFORGE_DEMO_POOL: "0"
+    volumes:
+      - kdc_data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4).status == 200 else 1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 15s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ${KDC_SOURCE:-../..}/web
+      args:
+        NEXT_PUBLIC_EDITION: doc-control
+    image: krov-doccontrol-web:local
+    environment:
+      FLOWFORGE_API_BASE_URL: http://api:8000
+    ports:
+      - "127.0.0.1:${KDC_PORT:-3100}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  kdc_pgdata:
+  kdc_data:

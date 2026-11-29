@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
+import { HOME } from "@/lib/edition";
 
 export default function Page() {
-  redirect("/modules/dashboard" as never);
+  redirect(HOME as never);
 }

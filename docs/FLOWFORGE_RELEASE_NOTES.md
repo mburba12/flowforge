@@ -5,6 +5,33 @@ Sign in at **http://127.0.0.1:3000**. Every workspace is under the left-hand men
 permission they need; every business rule is enforced by the server, so the UI can
 never bypass it.
 
+## New: Document control (Quality → Document control)
+
+Controlled documents for regulated manufacturers (ISO 13485 4.2.4 / 4.2.5 / 6.2, 21 CFR
+Part 11; FDA's QMSR). Numbered by type (SOP-0001, WI-, POL-, FRM-, SPEC-, EXT- for external
+documents, AUD-/MR-/SAR- for audit, management review and supplier audit records, MDF-,
+DDF-, RMF-, LBL-, VAL- device files). Draft → In review → Approved → Effective →
+Superseded / Obsolete, with major/minor versions, reason for change, redlines, files per
+version, reviewers then approvers, change orders (DCO-0001) bundling several revisions,
+read-and-understood training per person or role on each new effective version,
+periodic review, links to documents and other records, search, and a complete-record
+export. **Every decision is electronically signed** (password, plus authenticator code),
+in every workspace, and tied to the exact text approved. Permissions:
+`doccontrol.read / write / approve / setup`. Traceability matrix:
+`docs/DOC_CONTROL_COMPLIANCE.md`; after each update run
+`python -m flowforge.doccontrol.verify` on the server (all PASS).
+
+**Import your existing QMS** (tab "Import existing QMS"): a manifest (CSV or Excel, one row
+per revision) brings every document in with its whole revision history, old approvals and
+files. Check first, import, upload the files, then a second person certifies the import
+with an electronic signature; until then the documents are locked. Afterwards they are
+revised here as usual (letter revisions continue C → D). Two-person rule in document
+control has no exceptions: nobody approves or certifies their own work, owners included.
+
+**Fixed:** the application role could still update or delete electronic signatures and
+record history at the privilege level (a database trigger always refused it); those
+privileges are now revoked too.
+
 ## New: optional 21 CFR Part 11 mode
 
 For businesses with FDA-regulated records. **Off unless an owner turns it on** in

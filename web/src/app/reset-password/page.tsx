@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 
 import { clearFragment, fragmentValues, messageFrom, postJson, readJson } from "@/lib/signin";
+import { PRODUCT_LOGO, PRODUCT_NAME } from "@/lib/edition";
 
 /** Choose a new password from the emailed link (#token=...). */
 export default function ResetPasswordPage() {
@@ -51,7 +52,7 @@ export default function ResetPasswordPage() {
       <section className="loginCard" aria-labelledby="reset-title">
         <div className="loginBrand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/krov-workagent-logo.svg" alt="Krov WorkAgent" width={230} height={40} />
+          <img src={PRODUCT_LOGO} alt={PRODUCT_NAME} width={230} height={40} />
         </div>
         <h1 id="reset-title">Choose a new password</h1>
         {done ? (

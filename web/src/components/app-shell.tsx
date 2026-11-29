@@ -15,6 +15,7 @@ import { SignatureDialog } from "@/release/compliance";
 import { DemoBanner } from "@/release/demo";
 import { KrovAI } from "@/release/krov-ai";
 import { AccountGate, resetSecurity } from "@/release/security";
+import { DOC_CONTROL_ONLY, HOME, PRODUCT_LOGO, PRODUCT_NAME } from "@/lib/edition";
 
 /** Signed-in chrome: grouped sidebar (specialist tools folded away) and a slim top bar. */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -29,9 +30,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className={open ? "shell navOpen" : "shell"}>
       <aside className="side">
-        <Link className="brand" href={"/modules/dashboard" as never} onClick={() => setOpen(false)}>
+        <Link className="brand" href={HOME as never} onClick={() => setOpen(false)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="brandLogo" src="/krov-workagent-logo.svg" alt="Krov WorkAgent" width={172} height={30} />
+          <img className="brandLogo" src={PRODUCT_LOGO} alt={PRODUCT_NAME} width={172} height={30} />
         </Link>
         <nav aria-label="Main">
           {navGroups.map((group, index) => {
@@ -74,7 +75,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button type="button" className="navToggle" aria-label="Menu" onClick={() => setOpen((o) => !o)}>
             ☰
           </button>
-          <b className="topTitle">{current ? labelOf(current) : "Krov WorkAgent"}</b>
+          <b className="topTitle">{current ? labelOf(current) : PRODUCT_NAME}</b>
           <SectionFiles key={current} section={current} />
           <button
             type="button"
@@ -93,7 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <DemoBanner />
         <AccountGate>{children}</AccountGate>
         <SignatureDialog />
-        <KrovAI />
+        {DOC_CONTROL_ONLY ? null : <KrovAI />}
       </div>
       {open ? <div className="navScrim" onClick={() => setOpen(false)} /> : null}
     </div>
