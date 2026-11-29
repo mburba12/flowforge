@@ -6,13 +6,13 @@
   receiving it adds the quantity to that product's stock.
 * billing_accounts.custom_users: the number of people a Custom plan is priced for.
 
-Revision ID: ff_connect_001
+Revision ID: ff_reorder_001
 Revises: ff_billing_002
 """
 
 from alembic import op
 
-revision = "ff_connect_001"
+revision = "ff_reorder_001"
 down_revision = "ff_billing_002"
 branch_labels = None
 depends_on = None
