@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 
 import { del, errorText, get, money, post, upload } from "../client";
 import { useLoad, usePermissions } from "../hooks";
+import { useImportedFile } from "../import-files";
 import { Badge, Card, Notice, Table, Workspace } from "../ui";
 
 type Account = {
@@ -64,7 +65,16 @@ export function BankingWorkspace() {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState("");
   const [importing, setImporting] = useState(false);
+  const [preset, setPreset] = useState<File | null>(null);
   const accounts = overview.data?.accounts ?? [];
+  useImportedFile(
+    "banking",
+    (file) => {
+      setPreset(file);
+      setImporting(true);
+    },
+    (text) => setMessage({ ok: false, text }),
+  );
 
   function refreshAll() {
     overview.reload();
@@ -153,9 +163,12 @@ export function BankingWorkspace() {
       {message ? <Notice kind={message.ok ? "ok" : "error"}>{message.text}</Notice> : null}
       {importing ? (
         <StatementImport
+          key={preset ? `${preset.name}:${preset.size}:${preset.lastModified}` : "choose"}
           accounts={accounts}
+          preset={preset}
           onDone={(text) => {
             setImporting(false);
+            setPreset(null);
             setMessage({ ok: true, text });
             refreshAll();
           }}
@@ -265,8 +278,9 @@ export function BankingWorkspace() {
   );
 }
 
-function StatementImport(props: { accounts: Account[]; onDone: (message: string) => void }) {
+function StatementImport(props: { accounts: Account[]; preset?: File | null; onDone: (message: string) => void }) {
   const file = useRef<HTMLInputElement>(null);
+  const [card, setCard] = useState(false);
   const [target, setTarget] = useState(props.accounts[0]?.id ?? "new");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -277,10 +291,11 @@ function StatementImport(props: { accounts: Account[]; onDone: (message: string)
       aria-label="Import a bank statement"
       onSubmit={async (event) => {
         event.preventDefault();
-        const chosen = file.current?.files?.[0];
+        const chosen = file.current?.files?.[0] ?? props.preset ?? undefined;
         if (!chosen) return setError("Choose the statement file");
         const form = new FormData();
         form.append("file", chosen);
+        if (card) form.append("charges_positive", "true");
         if (target === "new") form.append("account_name", name);
         else form.append("account_id", target);
         setBusy(true);
@@ -305,7 +320,11 @@ function StatementImport(props: { accounts: Account[]; onDone: (message: string)
       <div className="rwFields">
         <label>
           <span>Statement file</span>
-          <input ref={file} type="file" accept=".csv,.ofx,.qfx,.txt" data-testid="statement-file" required />
+          {props.preset ? (
+            <b data-testid="statement-preset">{props.preset.name} (from Files)</b>
+          ) : (
+            <input ref={file} type="file" accept=".csv,.ofx,.qfx,.txt" data-testid="statement-file" required />
+          )}
         </label>
         <label>
           <span>Account</span>
@@ -326,7 +345,11 @@ function StatementImport(props: { accounts: Account[]; onDone: (message: string)
           </label>
         ) : null}
       </div>
-      <button type="submit" className="rwBtn primary" disabled={busy}>
+      <label className="rwCheck">
+        <input type="checkbox" checked={card} onChange={(e) => setCard(e.target.checked)} data-testid="statement-card" />
+        <span>This is a credit card, and purchases show as positive numbers (e.g. American Express). Leave unticked for bank accounts.</span>
+      </label>
+      <button type="submit" className="rwBtn primary" disabled={busy} data-testid="statement-import">
         {busy ? "Importing…" : "Import"}
       </button>
       {error ? <Notice kind="error">{error}</Notice> : null}

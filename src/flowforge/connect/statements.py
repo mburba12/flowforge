@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from typing import Any
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,7 +98,62 @@ def _pick(columns: dict[str, str], names: tuple[str, ...]) -> str | None:
     return None
 
 
-def parse_csv(text: str) -> Statement:
+def _headerless(rows: list[list[str]]) -> tuple[list[str], int] | None:
+    """Files with no header row (e.g. Wells Fargo: date, amount, *, check no., description).
+
+    Looks at the first rows: a column that is always a date, the first column after it that
+    is always an amount, and the widest text column as the description. Returns a synthetic
+    header and the index of the first data row.
+    """
+    data = [r for r in rows if any(c.strip() for c in r)][:5]
+    if not data:
+        return None
+
+    def always(test: Any, i: int) -> bool:
+        for r in data:
+            try:
+                if i >= len(r) or not test(r[i]):
+                    return False
+            except ValueError:
+                return False
+        return True
+
+    width = max(len(r) for r in data)
+    date_i = next((i for i in range(width) if always(lambda v: parse_date(v), i)), None)
+    if date_i is None:
+        return None
+    amount_i = next(
+        (
+            i
+            for i in range(width)
+            if i != date_i
+            and always(lambda v: any(ch.isdigit() for ch in v) and parse_amount(v) is not None, i)
+        ),
+        None,
+    )
+    if amount_i is None:
+        return None
+    text_cols = [
+        i
+        for i in range(width)
+        if i not in (date_i, amount_i)
+        and any(i < len(r) and any(ch.isalpha() for ch in r[i]) for r in data)
+    ]
+    desc_i = max(text_cols, key=lambda i: sum(len(r[i]) for r in data if i < len(r)), default=None)
+    header = [f"col{i}" for i in range(width)]
+    header[date_i], header[amount_i] = "Date", "Amount"
+    if desc_i is not None:
+        header[desc_i] = "Description"
+    first = rows.index(data[0])
+    return header, first
+
+
+def parse_csv(text: str, charges_positive: bool = False) -> Statement:
+    """Read a bank or card CSV.
+
+    ``charges_positive``: the file shows money going out as positive numbers (most credit
+    card exports, e.g. American Express) instead of the usual bank convention.
+    """
     rows = list(csv.reader(io.StringIO(text)))
     # Some banks put account details above the header row: find the header.
     header_index = next(
@@ -110,10 +166,14 @@ def parse_csv(text: str) -> Statement:
         None,
     )
     if header_index is None:
-        raise ValueError(
-            "Could not find the columns. The file needs a header row with a date column and "
-            "an amount column (or debit and credit columns)."
-        )
+        guessed = _headerless(rows)
+        if guessed is None:
+            raise ValueError(
+                "Could not find the columns. The file needs a date column and an amount "
+                "column (or debit and credit columns)."
+            )
+        rows = rows[: guessed[1]] + [guessed[0]] + rows[guessed[1] :]
+        header_index = guessed[1]
     header = rows[header_index]
     columns = {_key(c): c for c in header}
     index = {c: i for i, c in enumerate(header)}
@@ -143,7 +203,9 @@ def parse_csv(text: str) -> Statement:
             value = parse_amount(cell(amount_col))
             if value is None:
                 continue
-            amount = -value  # statements show deposits positive; FlowForge: positive = out
+            # Bank statements show deposits positive (FlowForge: positive = out); card
+            # exports usually show charges positive, which are already "out".
+            amount = value if charges_positive else -value
         else:
             out = parse_amount(cell(out_col)) or Decimal("0")
             inn = parse_amount(cell(in_col)) or Decimal("0")
@@ -212,13 +274,13 @@ def parse_ofx(text: str) -> Statement:
     )
 
 
-def parse_statement(filename: str, data: bytes) -> Statement:
+def parse_statement(filename: str, data: bytes, charges_positive: bool = False) -> Statement:
     text = data.decode("utf-8-sig", errors="replace")
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if ext in ("ofx", "qfx") or "<OFX>" in text[:5000].upper():
         return parse_ofx(text)
     if ext in ("csv", "txt"):
-        return parse_csv(text)
+        return parse_csv(text, charges_positive)
     raise ValueError(
         "Upload the statement as CSV, OFX or QFX (download it from your bank's website)"
     )

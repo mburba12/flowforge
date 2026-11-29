@@ -5,8 +5,9 @@ import { useState } from "react";
 import { post, type Row } from "../client";
 import { usePostingContext } from "../context";
 import { useRows } from "../hooks";
+import { useImportedFile } from "../import-files";
 import { optionsOf, UOM_OPTIONS, useGl } from "../refs";
-import { Amount, Card, Form, Grid, Table, Tabs, Workspace } from "../ui";
+import { Amount, Card, Form, Grid, Notice, Table, Tabs, Workspace } from "../ui";
 import { StockImport } from "./stock-import";
 
 const TABS = [
@@ -26,6 +27,17 @@ export function InventoryWorkspace() {
   const warehouses = useRows("warehouses", key);
   const locations = useRows("locations", key);
   const balances = useRows("inventory", key);
+  const [preset, setPreset] = useState<File | null>(null);
+  const [handoffError, setHandoffError] = useState("");
+  useImportedFile(
+    "inventory",
+    (file) => {
+      setHandoffError("");
+      setPreset(file);
+      setTab("stock");
+    },
+    setHandoffError,
+  );
   const label = (rows: Row[] | null, id: unknown, f: (r: Row) => string) => {
     const r = (rows ?? []).find((x) => x.id === id);
     return r ? f(r) : String(id ?? "");
@@ -33,6 +45,7 @@ export function InventoryWorkspace() {
   return (
     <Workspace title="Inventory" description="Products, warehouses and locations, on-hand and reserved stock, and adjustments posted to the ledger." accent="#059669">
       <Tabs tabs={TABS} active={tab} onChange={setTab} />
+      {handoffError ? <Notice kind="error">{handoffError}</Notice> : null}
       {tab === "stock" ? (
         <>
           {ctx.node}
@@ -88,7 +101,7 @@ export function InventoryWorkspace() {
               }}
             />
           </Grid>
-          <StockImport gl={gl} ctx={ctx} onDone={refresh} />
+          <StockImport preset={preset} gl={gl} ctx={ctx} onDone={refresh} />
         </>
       ) : null}
       {tab === "products" ? (

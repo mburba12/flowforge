@@ -7,6 +7,7 @@ import { labelOf, modules } from "@/lib/modules";
 
 import { del, errorText, get, openFile, upload } from "./client";
 import { useLoad, usePermissions } from "./hooks";
+import { importAction, requestImport } from "./import-files";
 import { Card, Notice, Workspace } from "./ui";
 
 export type StoredFile = {
@@ -97,7 +98,14 @@ export function Uploader(props: {
     setMessage(
       failed.length
         ? { ok: false, text: failed.join(" · ") }
-        : { ok: true, text: `Uploaded ${done} file${done === 1 ? "" : "s"}.` },
+        : {
+            ok: true,
+            text:
+              `Uploaded ${done} file${done === 1 ? "" : "s"}.` +
+              (list.some((f) => importAction(props.section, f.name))
+                ? " Uploading only stores a file — click Import next to it to bring its data in."
+                : ""),
+          },
     );
     if (done) props.onUploaded();
   }
@@ -156,6 +164,8 @@ export function FileTable(props: {
   showSection?: boolean;
   onChanged: () => void;
   empty: string;
+  /** Called after "Import" hands a file to its importer (e.g. to close the drawer). */
+  onImport?: () => void;
 }) {
   const { can } = usePermissions();
   const [problem, setProblem] = useState("");
@@ -190,6 +200,21 @@ export function FileTable(props: {
                 <td>{when(f.created_at)}</td>
                 <td className="r">{size(f.size_bytes)}</td>
                 <td className="r rowActions">
+                  {importAction(f.section, f.filename) ? (
+                    <button
+                      type="button"
+                      className="rwBtn primary"
+                      title={importAction(f.section, f.filename) ?? ""}
+                      aria-label={`Import ${f.filename}`}
+                      data-testid="file-import"
+                      onClick={() => {
+                        requestImport({ section: f.section, id: f.id, filename: f.filename });
+                        props.onImport?.();
+                      }}
+                    >
+                      Import
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="rwBtn"
@@ -296,6 +321,7 @@ export function SectionFiles({ section }: { section: string }) {
                   loading={files.loading}
                   error={files.error}
                   onChanged={files.reload}
+                  onImport={() => setOpen(false)}
                   empty="No files here yet."
                 />
               </aside>

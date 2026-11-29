@@ -492,8 +492,9 @@ class Banking:
         account_id: UUID | None,
         account_name: str | None,
         currency: str,
+        charges_positive: bool = False,
     ) -> dict[str, Any]:
-        statement = parse_statement(filename, data)
+        statement = parse_statement(filename, data, charges_positive)
         if account_id is not None:
             account = await self.db.scalar(
                 select(ConnectedBankAccount).where(
@@ -751,10 +752,16 @@ async def import_bank_statement(
     account_id: Annotated[UUID | None, Form()] = None,
     account_name: Annotated[str | None, Form(max_length=200)] = None,
     currency: Annotated[str, Form(min_length=3, max_length=3)] = "USD",
+    charges_positive: Annotated[bool, Form()] = False,
 ) -> dict[str, Any]:
     data = await file.read(settings.upload_max_bytes + 1)
     if len(data) > settings.upload_max_bytes:
         raise HTTPException(413, "The file is too large")
     return await Banking(db, p).import_statement(
-        file.filename or "statement.csv", data, account_id, account_name, currency
+        file.filename or "statement.csv",
+        data,
+        account_id,
+        account_name,
+        currency,
+        charges_positive,
     )

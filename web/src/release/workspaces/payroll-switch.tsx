@@ -39,7 +39,7 @@ type Migration = {
 const STEPS = ["Choose your provider", "Upload your export", "Check and import"];
 
 /** Switch payroll to Krov WorkAgent: bring employees, pay rates and year-to-date totals over. */
-export function PayrollSwitch() {
+export function PayrollSwitch({ preset = null }: { preset?: File | null } = {}) {
   const { can } = usePermissions();
   const catalog = useLoad(() => get<Catalog>("/api/v1/payroll-migration/providers"), "payroll-providers");
   const history = useLoad(() => get<Migration[]>("/api/v1/payroll-migration/imports"), "payroll-imports");
@@ -52,13 +52,23 @@ export function PayrollSwitch() {
   const chosen = catalog.data?.providers.find((p) => p.code === provider);
   const step = !provider ? 0 : !preview ? 1 : 2;
   const allowed = can("payroll.migrate");
+  // A file handed over from Payroll → Files is read as soon as its provider is chosen.
+  const [pending, setPending] = useState<File | null>(preset);
+  function pick(code: string) {
+    setProvider(code);
+    if (pending) {
+      const f = pending;
+      setPending(null);
+      void check(f, code);
+    }
+  }
 
-  async function check(selected: File) {
+  async function check(selected: File, code: string = provider) {
     setBusy("preview");
     setMessage(null);
     const form = new FormData();
     form.append("file", selected);
-    form.append("provider", provider);
+    form.append("provider", code);
     try {
       setFile(selected);
       setPreview(await upload<Preview>("/api/v1/payroll-migration/preview", form));
@@ -133,10 +143,15 @@ export function PayrollSwitch() {
         {!allowed ? <Notice kind="info">Switching payroll needs the permission payroll.migrate (owners and managers have it).</Notice> : null}
         {message ? <Notice kind={message.ok ? "ok" : "error"}>{message.text}</Notice> : null}
 
+        {allowed && pending && step === 0 ? (
+          <Notice kind="info">
+            Ready to import <b>{pending.name}</b> from Files. Choose the provider it came from.
+          </Notice>
+        ) : null}
         {allowed && step === 0 ? (
           <div className="providerGrid" role="radiogroup" aria-label="Current payroll provider">
             {(catalog.data?.providers ?? []).map((p) => (
-              <button key={p.code} type="button" role="radio" aria-checked={false} className="providerTile" onClick={() => setProvider(p.code)}>
+              <button key={p.code} type="button" role="radio" aria-checked={false} className="providerTile" onClick={() => pick(p.code)}>
                 {p.name}
               </button>
             ))}

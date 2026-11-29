@@ -118,6 +118,36 @@ async def store_file(
         raise ValueError("Unknown section")
     filename = clean_filename(filename)
     content_type = check_upload(filename, data)
+    checksum = hashlib.sha256(data).hexdigest()
+    if record_type:
+        # An importer keeping its source file: if that exact file was already uploaded to
+        # this section's Files (and imported from there), link it instead of a second copy.
+        existing = await db.scalar(
+            select(Attachment)
+            .where(
+                Attachment.tenant_id == principal.tenant_id,
+                Attachment.section == section,
+                Attachment.checksum == checksum,
+                Attachment.record_type.is_(None),
+                Attachment.is_deleted.is_(False),
+            )
+            .order_by(Attachment.created_at.desc())
+            .limit(1)
+        )
+        if existing is not None:
+            existing.record_type = record_type[:60]
+            existing.record_id = (record_id or None) and record_id[:100]
+            existing.note = (note or None) and note[:500]
+            await db.flush()
+            await record_change(
+                db,
+                principal.tenant_id,
+                principal.user_id,
+                "imported",
+                "attachment",
+                str(existing.id),
+            )
+            return existing
     attachment = Attachment(
         tenant_id=principal.tenant_id,
         section=section,
@@ -126,7 +156,7 @@ async def store_file(
         filename=filename,
         content_type=content_type,
         size_bytes=len(data),
-        checksum=hashlib.sha256(data).hexdigest(),
+        checksum=checksum,
         note=(note or None) and note[:500],
         content=data,
         uploaded_by=principal.user_id,

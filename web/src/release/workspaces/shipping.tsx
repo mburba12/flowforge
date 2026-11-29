@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { del, errorText, get, post, upload } from "../client";
 import { useLoad, usePermissions } from "../hooks";
+import { useImportedFile } from "../import-files";
 import { Card, Notice, Workspace } from "../ui";
 
 type Field = { name: string; label: string; secret: boolean; required: boolean; help: string };
@@ -62,6 +63,18 @@ export function ShippingWorkspace() {
   const [connecting, setConnecting] = useState(false);
   const [expanded, setExpanded] = useState("");
   const counts = list.data?.counts ?? {};
+  useImportedFile(
+    "shipping",
+    (file) => {
+      const form = new FormData();
+      form.append("file", file);
+      void act("bulk", async () => {
+        const r = await upload<{ added: number; skipped: string[] }>("/api/v1/shipping/shipments/import", form);
+        return `Imported ${file.name}: added ${r.added} shipment(s).${r.skipped.length ? ` Skipped: ${r.skipped.join("; ")}` : ""}`;
+      });
+    },
+    (text) => setMessage({ ok: false, text }),
+  );
 
   async function act(label: string, run: () => Promise<string>) {
     setBusy(label);

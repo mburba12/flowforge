@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { errorText, fileText, get, post, type Row } from "../client";
 import { usePermissions } from "../hooks";
@@ -125,6 +125,8 @@ const norm = (s: unknown) => String(s ?? "").trim().toUpperCase();
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(4).replace(/0+$/, ""));
 
 export function StockImport(props: {
+  /** A file handed over from Inventory → Files ("Import"). */
+  preset?: File | null;
   gl: ReturnType<typeof useGl>;
   ctx: Ctx;
   onDone: () => void;
@@ -180,6 +182,14 @@ export function StockImport(props: {
     setProblems(bad);
     setBusy("");
   }
+
+  const presetFile = props.preset;
+  useEffect(() => {
+    if (!presetFile) return;
+    // Deferred so the preview loads after this render (load updates state).
+    const timer = setTimeout(() => void load([{ name: presetFile.name, text: () => presetFile.text() }]), 0);
+    return () => clearTimeout(timer);
+  }, [presetFile]);
 
   async function loadFromFiles() {
     try {
@@ -398,12 +408,12 @@ export function StockImport(props: {
                 <option value="add">Additions — add to what is on hand</option>
               </select>
             </label>
-            <label className="check">
+            <label className="rwCheck">
               <input type="checkbox" checked={ledger} onChange={(e) => setLedger(e.target.checked)} />
               <span>Post value to the ledger (uses the posting context above)</span>
             </label>
             {unknownSkus.length || unknownWarehouses.length ? (
-              <label className="check">
+              <label className="rwCheck">
                 <input type="checkbox" checked={createMissing} disabled={!canSetup} onChange={(e) => setCreateMissing(e.target.checked)} />
                 <span>
                   Create the missing ones ({[unknownSkus.length ? `${unknownSkus.length} product${unknownSkus.length === 1 ? "" : "s"}` : "", unknownWarehouses.length ? `${unknownWarehouses.length} warehouse${unknownWarehouses.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")})

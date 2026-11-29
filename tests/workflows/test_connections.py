@@ -152,6 +152,26 @@ async def test_demo_bank_and_statement_imports(harness: Harness) -> None:
     savings = next(a for a in (await h.call("GET", "/api/v1/banking/overview"))["accounts"] if a["name"] == "Savings")
     assert savings["mask"] == "6789"
 
+    # Wells Fargo exports have no header row: date, amount, *, check number, description.
+    wells = ('"11/07/2026","-45.20","*","","AMAZON MKTPLACE"\n'
+             '"11/08/2026","2500.00","*","1043","PAYROLL ACME"\n')
+    wf = (await _upload(h, "/api/v1/banking/statements", "Checking1.csv", wells.encode(),
+                        account_name="Wells checking")).json()
+    assert wf["transactions_added"] == 2, wf
+    wf_rows = await h.call("GET", "/api/v1/banking/transactions", params={"account_id": wf["account_id"]})
+    by_desc = {r["description"]: r for r in wf_rows}
+    assert by_desc["AMAZON MKTPLACE"]["money_out"] == "45.20"
+    assert by_desc["PAYROLL ACME"]["money_in"] == "2500.00"
+
+    # Credit card exports (e.g. American Express) show charges as positive numbers.
+    amex = "Date,Description,Amount\n11/09/2026,AIRLINE TICKET,612.40\n11/10/2026,PAYMENT - THANK YOU,-300.00\n"
+    card = (await _upload(h, "/api/v1/banking/statements", "activity.csv", amex.encode(),
+                          account_name="Amex card", charges_positive="true")).json()
+    card_rows = {r["description"]: r for r in await h.call(
+        "GET", "/api/v1/banking/transactions", params={"account_id": card["account_id"]})}
+    assert card_rows["AIRLINE TICKET"]["money_out"] == "612.40"
+    assert card_rows["PAYMENT - THANK YOU"]["money_in"] == "300.00"
+
     bad = await _upload(h, "/api/v1/banking/statements", "x.csv", b"hello,world\n1,2\n", account_name="X")
     assert bad.status_code == 409 and "columns" in bad.text
 

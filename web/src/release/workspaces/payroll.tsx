@@ -5,6 +5,7 @@ import { useState } from "react";
 import { get, post, today, type Row } from "../client";
 import { usePostingContext } from "../context";
 import { useLoad, usePartyNames, useRows } from "../hooks";
+import { useImportedFile } from "../import-files";
 import { optionsOf, useGl } from "../refs";
 import { ActionButton, Amount, Badge, Card, Details, Form, Grid, Notice, Table, Tabs, Workspace, useActionLog } from "../ui";
 import { PayrollSwitch } from "./payroll-switch";
@@ -29,6 +30,17 @@ type RunSummary = {
 export function PayrollWorkspace({ initialTab = "runs" }: { initialTab?: string }) {
   const [tab, setTab] = useState(initialTab);
   const [version, setVersion] = useState(0);
+  const [preset, setPreset] = useState<File | null>(null);
+  const [handoffError, setHandoffError] = useState("");
+  useImportedFile(
+    "payroll",
+    (file) => {
+      setHandoffError("");
+      setPreset(file);
+      setTab("switch");
+    },
+    setHandoffError,
+  );
   const refresh = () => setVersion((v) => v + 1);
   const key = String(version);
   const gl = useGl(key);
@@ -54,10 +66,11 @@ export function PayrollWorkspace({ initialTab = "runs" }: { initialTab?: string 
         </Notice>
       ) : null}
       <Tabs tabs={TABS} active={tab} onChange={setTab} />
+      {handoffError ? <Notice kind="error">{handoffError}</Notice> : null}
       {tab === "runs" ? <Runs {...shared} /> : null}
       {tab === "workers" ? <Workers {...shared} /> : null}
       {tab === "setup" ? <Setup {...shared} /> : null}
-      {tab === "switch" ? <PayrollSwitch /> : null}
+      {tab === "switch" ? <PayrollSwitch key={preset ? `${preset.name}:${preset.lastModified}` : "none"} preset={preset} /> : null}
     </Workspace>
   );
 }
