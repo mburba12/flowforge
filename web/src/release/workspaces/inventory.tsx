@@ -7,6 +7,7 @@ import { usePostingContext } from "../context";
 import { useRows } from "../hooks";
 import { optionsOf, UOM_OPTIONS, useGl } from "../refs";
 import { Amount, Card, Form, Grid, Table, Tabs, Workspace } from "../ui";
+import { StockImport } from "./stock-import";
 
 const TABS = [
   { id: "stock", label: "Stock" },
@@ -42,7 +43,7 @@ export function InventoryWorkspace() {
                 rows={balances.data}
                 loading={balances.loading}
                 error={balances.error}
-                empty="No stock yet. Record an adjustment to receive opening stock."
+                empty="No stock yet. Record an adjustment, or import a count sheet (CSV) below."
                 columns={[
                   { key: "product_id", label: "Product", render: (r) => label(products.data, r.product_id, (p) => `${p.sku} ${p.name}`) },
                   { key: "warehouse_id", label: "Warehouse", render: (r) => label(warehouses.data, r.warehouse_id, (w) => String(w.code)) },
@@ -87,6 +88,7 @@ export function InventoryWorkspace() {
               }}
             />
           </Grid>
+          <StockImport gl={gl} ctx={ctx} onDone={refresh} />
         </>
       ) : null}
       {tab === "products" ? (

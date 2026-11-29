@@ -112,6 +112,13 @@ export async function upload<T>(path: string, form: FormData): Promise<T> {
   return payload as T;
 }
 
+/** Read a stored file as text (e.g. a CSV to import). */
+export async function fileText(path: string): Promise<string> {
+  const response = await fetch(`/api/flowforge${path}`, { headers: authHeaders(), cache: "no-store" });
+  if (!response.ok) throw new ApiError(response.status, describe(null, response.status));
+  return response.text();
+}
+
 /** Open (PDF, images) or save a stored file; the API needs the sign-in token, so fetch it. */
 export async function openFile(path: string, filename: string, inline: boolean): Promise<void> {
   const response = await fetch(`/api/flowforge${path}`, { headers: authHeaders(), cache: "no-store" });
