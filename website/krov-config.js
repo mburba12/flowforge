@@ -4,7 +4,7 @@ window.KROV_APP_URL = "https://app.krovworkagent.com";
 
 // Address of the website's Krov AI (the Cloudflare Worker from cloudflare/krov-ai-worker,
 // for example "https://krov-ai.your-name.workers.dev"). Empty = the Krov AI button is hidden.
-window.KROV_AI_URL = "";
+window.KROV_AI_URL = "https://krov-ai.mackburba12.workers.dev";
 
 // Usage pricing (same formula as the app: docs/KROV_PRICING.md). Price of a cost:
 //   (cost + card fixed fee) / (1 - margin - card percent). Keep in step with the server.
