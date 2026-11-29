@@ -12,7 +12,8 @@
 //   APP_URL          the app's address, for "Try the demo" and "Sign up" links
 // Binding (required): Workers AI, named AI.
 
-const MODEL = "@cf/meta/llama-3.1-8b-instruct";
+// Tried in order: Cloudflare retires models from time to time.
+const MODELS = ["@cf/meta/llama-3.1-8b-instruct-fast", "@cf/meta/llama-3.1-8b-instruct", "@cf/meta/llama-3.2-3b-instruct", "@cf/mistral/mistral-7b-instruct-v0.1"];
 const DEFAULT_ORIGINS = ["https://krovworkagent.pages.dev"];
 const PER_ADDRESS = 20; // questions per address per 10 minutes (best effort, per Worker instance)
 
@@ -259,16 +260,27 @@ export default {
     const guide = search(asked).map((t) => `## ${t.title}\n${t.text}`).join("\n\n");
     const app = (env.APP_URL || "").replace(/\/$/, "");
     const links = app ? `\nLinks you may give: the demo is ${app}/demo and sign-up is ${app}/signup.` : "";
-    try {
-      const result = await env.AI.run(MODEL, {
-        messages: [{ role: "system", content: `${SYSTEM}${links}\n\nGUIDE:\n${guide}` }, ...clean],
-        max_tokens: 400,
-        temperature: 0.2,
-      });
-      const answer = String(result && result.response ? result.response : "").trim();
-      return reply({ answer: answer || "Sorry, I couldn't come up with an answer. Please try asking another way." }, 200, cors);
-    } catch {
-      return reply({ error: "Krov AI is busy right now. Please try again in a minute." }, 503, cors);
+    if (!env.AI) return reply({ error: "Krov AI isn't set up yet.", reason: "no Workers AI binding named AI" }, 503, cors);
+    const input = {
+      messages: [{ role: "system", content: `${SYSTEM}${links}
+
+GUIDE:
+${guide}` }, ...clean],
+      max_tokens: 400,
+      temperature: 0.2,
+    };
+    let reason = "";
+    for (const model of MODELS) {
+      try {
+        const result = await env.AI.run(model, input);
+        const answer = String(result && result.response ? result.response : "").trim();
+        if (answer) return reply({ answer }, 200, cors);
+        reason = `${model}: empty answer`;
+      } catch (e) {
+        reason = `${model}: ${String((e && e.message) || e).slice(0, 200)}`;
+        console.error("Krov AI", reason);
+      }
     }
+    return reply({ error: "Krov AI is busy right now. Please try again in a minute.", reason }, 503, cors);
   },
 };
