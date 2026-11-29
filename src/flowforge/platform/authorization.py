@@ -648,7 +648,7 @@ async def load_access(principal: Principal) -> set[str] | None:
                     " EXISTS (SELECT 1 FROM revoked_tokens r WHERE r.jti_hash = :j),"
                     " EXISTS (SELECT 1 FROM tenant_compliance c WHERE c.tenant_id = u.tenant_id"
                     "  AND c.esign_required),"
-                    " EXISTS (SELECT 1 FROM demo_workspaces d WHERE d.tenant_id = u.tenant_id)"
+                    " EXISTS (SELECT 1 FROM demo_workspaces d WHERE d.demo_tenant_id = u.tenant_id)"
                     " FROM users u JOIN tenants t ON t.id = u.tenant_id"
                     " WHERE u.id = :u AND u.tenant_id = :t AND u.is_active AND NOT u.is_deleted"
                     " AND NOT t.is_deleted AND t.status = 'active'"

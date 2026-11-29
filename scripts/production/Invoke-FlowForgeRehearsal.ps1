@@ -149,7 +149,7 @@ try {
             Start-Sleep -Seconds 15
         } while ((Get-Date) -lt $deadline)
         if ([int]$ready -lt 1) { throw "no demo company was filled" }
-        $journals = (docker exec $db psql -U flowforge_owner -d flowforge -Atc "SELECT count(*) FROM journal_entries j JOIN demo_workspaces d ON d.tenant_id = j.tenant_id WHERE d.ready_at IS NOT NULL").Trim()
+        $journals = (docker exec $db psql -U flowforge_owner -d flowforge -Atc "SELECT count(*) FROM journal_entries j JOIN demo_workspaces d ON d.demo_tenant_id = j.tenant_id WHERE d.ready_at IS NOT NULL").Trim()
         if ([int]$journals -lt 100) { throw "demo company has only $journals journal entries" }
         "ready demo companies: $ready; their journal entries: $journals"
     }

@@ -31,7 +31,7 @@ async def demo(harness: Harness, monkeypatch: pytest.MonkeyPatch) -> AsyncIterat
     # Older than any the pool made (so it is handed out first), younger than the
     # week after which an unclaimed one is replaced.
     await _exec(
-        "UPDATE demo_workspaces SET ready_at = now() - interval '6 days' WHERE tenant_id = :t",
+        "UPDATE demo_workspaces SET ready_at = now() - interval '6 days' WHERE demo_tenant_id = :t",
         t=tenant_id,
     )
     try:
@@ -101,7 +101,7 @@ async def test_demo_companies_are_never_billed(harness: Harness, demo: UUID) -> 
 
 async def test_expired_demo_companies_are_deleted(harness: Harness, demo: UUID) -> None:
     await _start(harness.client)
-    await _exec("UPDATE demo_workspaces SET expires_at = now() - interval '1 minute' WHERE tenant_id = :t", t=demo)
+    await _exec("UPDATE demo_workspaces SET expires_at = now() - interval '1 minute' WHERE demo_tenant_id = :t", t=demo)
     assert await pool.remove_expired() >= 1
     assert await _exec("SELECT 1 FROM tenants WHERE id = :t", t=demo) == []
     # Real companies are never touched.

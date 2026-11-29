@@ -3,7 +3,9 @@
 * demo_workspaces: which tenants are demo companies, whether they are filled and ready,
   when a visitor took one, when it expires, and the hashed key that lets the same
   visitor come back to it. Looked up before anyone is signed in, so not tenant-scoped
-  (like tenants itself). Deleting the tenant removes the row.
+  (like tenants itself), so the column is demo_tenant_id rather than tenant_id (which
+  marks a company table that must have row-level security). Deleting the tenant
+  removes the row.
 
 Revision ID: ff_demo_001
 Revises: ff_part11_001
@@ -27,7 +29,7 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE TABLE demo_workspaces (
-            tenant_id uuid PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+            demo_tenant_id uuid PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
             owner_id uuid NOT NULL,
             created_at timestamptz NOT NULL DEFAULT now(),
             ready_at timestamptz,

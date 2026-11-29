@@ -43,6 +43,10 @@ def test_every_endpoint_is_public_or_has_a_policy() -> None:
         "flowforge.accounts.routes:forgot_password",
         "flowforge.accounts.routes:reset_password",
         "flowforge.accounts.routes:verify_email",
+        # Website "Try the demo": hands out a made-up demo company, nothing real.
+        "flowforge.demo.routes:config",
+        "flowforge.demo.routes:start",
+        "flowforge.demo.routes:resume",
     }
     for key in PUBLIC - signin_steps:
         module, name = key.split(":")

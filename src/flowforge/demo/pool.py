@@ -64,7 +64,7 @@ async def is_demo(tenant_id: UUID) -> datetime | None | bool:
     async with SessionLocal() as db:
         row = (
             await db.execute(
-                text("SELECT expires_at FROM demo_workspaces WHERE tenant_id = :t"),
+                text("SELECT expires_at FROM demo_workspaces WHERE demo_tenant_id = :t"),
                 {"t": tenant_id},
             )
         ).first()
@@ -80,10 +80,10 @@ async def claim() -> Claimed | None:
                 text(
                     "UPDATE demo_workspaces SET claimed_at = now(),"
                     " expires_at = now() + make_interval(hours => :h), resume_hash = :k"
-                    " WHERE tenant_id = (SELECT tenant_id FROM demo_workspaces"
+                    " WHERE demo_tenant_id = (SELECT demo_tenant_id FROM demo_workspaces"
                     "  WHERE claimed_at IS NULL AND ready_at IS NOT NULL"
                     "  ORDER BY ready_at LIMIT 1 FOR UPDATE SKIP LOCKED)"
-                    " RETURNING tenant_id, owner_id, expires_at"
+                    " RETURNING demo_tenant_id, owner_id, expires_at"
                 ),
                 {"h": settings.demo_hours, "k": _hash(key)},
             )
@@ -101,7 +101,7 @@ async def resume(key: str) -> Claimed | None:
         row = (
             await db.execute(
                 text(
-                    "SELECT tenant_id, owner_id, expires_at FROM demo_workspaces"
+                    "SELECT demo_tenant_id, owner_id, expires_at FROM demo_workspaces"
                     " WHERE resume_hash = :k AND expires_at > now()"
                 ),
                 {"k": _hash(key)},
@@ -118,7 +118,7 @@ async def remove_expired() -> int:
             row[0]
             for row in await db.execute(
                 text(
-                    "SELECT tenant_id FROM demo_workspaces"
+                    "SELECT demo_tenant_id FROM demo_workspaces"
                     " WHERE expires_at < now()"
                     " OR (ready_at IS NULL AND created_at < now() - make_interval(mins => :s))"
                     " OR (claimed_at IS NULL AND ready_at < now() - make_interval(days => :d))"
@@ -138,7 +138,7 @@ async def _delete(tenant_id: UUID) -> None:
             await db.execute(
                 text(
                     "DELETE FROM tenants t USING demo_workspaces d"
-                    " WHERE t.id = d.tenant_id AND t.id = :t"
+                    " WHERE t.id = d.demo_tenant_id AND t.id = :t"
                 ),
                 {"t": tenant_id},
             )
@@ -189,7 +189,7 @@ async def create_empty() -> tuple[UUID, UUID]:
         tenant_id, owner_id = tenant.id, owner.id
     async with SessionLocal() as db:
         await db.execute(
-            text("INSERT INTO demo_workspaces (tenant_id, owner_id) VALUES (:t, :o)"),
+            text("INSERT INTO demo_workspaces (demo_tenant_id, owner_id) VALUES (:t, :o)"),
             {"t": tenant_id, "o": owner_id},
         )
         await enter_tenant_context(db, tenant_id, owner_id)
@@ -243,7 +243,7 @@ async def prepare_one() -> UUID | None:
         return None
     async with SessionLocal() as db:
         await db.execute(
-            text("UPDATE demo_workspaces SET ready_at = now() WHERE tenant_id = :t"),
+            text("UPDATE demo_workspaces SET ready_at = now() WHERE demo_tenant_id = :t"),
             {"t": tenant_id},
         )
         await db.commit()
