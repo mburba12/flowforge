@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
 import { AppIcon, type IconName } from "@/components/app-icon";
 
@@ -31,7 +32,14 @@ function greeting(): string {
 
 /** Home: what needs doing, the numbers that matter, and one-click shortcuts. */
 export function DashboardWorkspace() {
-  const { can, loaded } = usePermissions();
+  const { can, loaded: ready } = usePermissions();
+  // Figures stay current while Home is open (every minute).
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((t) => t + 1), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const loaded = ready ? `ready:${tick}` : "";
   const status = useLoad(() => get<Status>("/api/v1/connections/status"), "conn-status");
   const bank = useLoad(async () => (can("banking.read") ? get<BankOverview>("/api/v1/banking/overview") : null), `bank:${loaded}`);
   const txns = useLoad(async () => (can("banking.read") ? get<Txn[]>("/api/v1/banking/transactions", { limit: 6 }) : null), `tx:${loaded}`);
@@ -42,6 +50,7 @@ export function DashboardWorkspace() {
     `sh:${loaded}`,
   );
   const runs = useLoad(async () => (can("business.read") ? (await get<{ items: Row[] }>("/api/v1/business/payroll-runs", { limit: 200 })).items : null), `pr:${loaded}`);
+  const lowStock = useLoad(async () => (can("ap.read") ? get<Row[]>("/api/v1/replenishment/low-stock") : null), `low:${loaded}`);
   const journals = useLoad(async () => (can("business.read") ? (await get<{ items: Row[] }>("/api/v1/business/journals", { limit: 200 })).items : null), `jr:${loaded}`);
 
   const s = status.data;
@@ -63,6 +72,10 @@ export function DashboardWorkspace() {
   if (ap.data) tiles.push({ label: "Bills to pay", value: money(ap.data.total_open), href: "/modules/ap" });
   if (ships.data) tiles.push({ label: "Packages on the way", value: String((counts.in_transit ?? 0) + (counts.out_for_delivery ?? 0) + (counts.label_created ?? 0)), href: "/modules/shipping", hint: counts.exception ? `${counts.exception} need attention` : undefined });
   if (runs.data) tiles.push({ label: "Payroll waiting on you", value: String(waitingRuns), href: "/modules/payroll" });
+  if (lowStock.data) {
+    const toOrder = lowStock.data.filter((r) => !r.covered).length;
+    tiles.push({ label: "Products to reorder", value: String(toOrder), href: "/modules/ap", hint: lowStock.data.length > toOrder ? `${lowStock.data.length - toOrder} already on order` : undefined });
+  }
   if (journals.data) tiles.push({ label: "Journals to approve or post", value: String(waitingJournals), href: "/modules/finance" });
 
   const { isHidden } = useHidden();
@@ -167,11 +180,20 @@ export function AuditWorkspace() {
 }
 
 function AuditEntries() {
-  const audit = useLoad(() => get<Row[]>("/api/v1/audit"), "audit");
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [tick, setTick] = useState(0);
+  const [live, setLive] = useState(true);
+  const audit = useLoad(() => get<Row[]>("/api/v1/audit", { q: query || undefined, limit: query ? 500 : 100 }), `audit:${query}:${tick}`);
   const [log, onDone] = useActionLog();
+  useEffect(() => {
+    if (!live) return;
+    const timer = window.setInterval(() => setTick((t) => t + 1), 15000);
+    return () => window.clearInterval(timer);
+  }, [live]);
   return (
     <Card
-      title="Latest 100 changes"
+      title={query ? `Changes matching "${query}"` : "Latest 100 changes"}
       testId="audit-card"
       aside={
         <ActionButton
@@ -183,19 +205,57 @@ function AuditEntries() {
         />
       }
     >
-      <p className="rwMuted small">Only the latest 100 are shown here. Export all changes downloads every change ever recorded as a spreadsheet (CSV).</p>
+      <p className="rwMuted small">
+        Every change anyone makes anywhere in Krov WorkAgent is recorded here: who, when, what was done and to which record. Search finds the latest 500 matching changes; Export all changes downloads every change ever recorded, with full details, as a spreadsheet (CSV).
+      </p>
+      <form
+        className="rwForm rwInlineForm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setQuery(search.trim());
+        }}
+      >
+        <label>
+          <span>Search (person, action, record type or record)</span>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="e.g. order, approved, pat@company.com" data-testid="audit-search" />
+        </label>
+        <button type="submit" className="rwBtn primary">
+          Search
+        </button>
+        {query ? (
+          <button
+            type="button"
+            className="rwBtn"
+            onClick={() => {
+              setSearch("");
+              setQuery("");
+            }}
+          >
+            Clear
+          </button>
+        ) : null}
+        <button type="button" className="rwBtn" onClick={() => setTick((t) => t + 1)} data-testid="audit-refresh">
+          Refresh
+        </button>
+        <label className="rwCheck">
+          <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} />
+          <span>Update automatically</span>
+        </label>
+      </form>
       {log}
       <Table
         testId="audit-table"
         rows={audit.data}
-        loading={audit.loading}
+        loading={audit.loading && !audit.data}
         error={audit.error}
+        empty={query ? "No changes match that search." : "No changes recorded yet."}
         columns={[
           { key: "occurred_at", label: "When", render: (r) => (r.occurred_at ? new Date(String(r.occurred_at)).toLocaleString() : "") },
           { key: "user", label: "Who", render: (r) => String(r.user || "system") },
-          { key: "action", label: "Action", render: (r) => <Badge value={r.action} /> },
-          { key: "resource_type", label: "Record type" },
+          { key: "action", label: "Action", render: (r) => <Badge value={String(r.action).replace(/_/g, " ")} /> },
+          { key: "resource_type", label: "Record type", render: (r) => String(r.resource_type).replace(/_/g, " ") },
           { key: "resource_id", label: "Record" },
+          { key: "details", label: "Details", render: (r) => <span className="small">{String(r.details ?? "")}</span> },
         ]}
       />
     </Card>

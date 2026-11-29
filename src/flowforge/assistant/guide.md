@@ -43,11 +43,32 @@ show them again any time. Settings is always shown.
 ## Files and uploads
 Where: the "📎 Files" button at the top of every section, and Files (/modules/documents)
 for everything in one list. Upload PDFs, images, spreadsheets, CSV, OFX/QFX and documents
-up to 20 MB each, by button or drag and drop. Uploading only stores a file. In Bank
-accounts, Payroll, Shipments and Inventory, CSV or statement files show an "Import" button
-next to them: click it to bring the file's data in through that section's importer (you
-see a preview first). Files can be opened, downloaded or deleted (deleting needs the
-documents.manage permission).
+up to 20 MB each, by button or drag and drop. Uploading stores the file; to bring its data
+in, click "Import" next to it:
+- In any section, a spreadsheet (CSV or Excel .xlsx) can be imported as records (customers,
+  vendors, products, employees, accounts and so on): choose what each row creates, match
+  your columns to the fields (choose "None" for anything your file does not have, or "Same
+  value for every row"), check the preview, then import. Names work for linked records (for
+  example a customer's name instead of its id). Rows that cannot be created are listed with
+  the reason; the rest are imported.
+- Bank accounts, Payroll, Shipments and Inventory also have their own importers (bank
+  statements, payroll exports, tracking numbers, stock counts), shown as "Import" there.
+Files can be opened, downloaded or deleted (deleting needs the documents.manage permission).
+
+## How everything connects (orders, stock, purchasing, accounting, reports)
+Krov WorkAgent is one connected system, so nothing is typed twice:
+- Sales creates a customer order (Orders): if there is enough stock it is reserved straight
+  away, so Inventory shows it as no longer available.
+- When a product's available stock falls to its reorder point (set on Inventory ->
+  Products), or orders are waiting for more than is in stock, it appears on Bills to pay ->
+  Purchase orders -> "Low stock: reorder", with how many to order. One click creates the
+  purchase order for a vendor. Home shows "Products to reorder".
+- Receiving a purchase order line for a product adds it to stock, and orders that were
+  waiting for it are reserved automatically.
+- Shipping and invoicing an order takes the stock out and posts the revenue, the
+  receivable and the cost of goods to the books (Accounting).
+- Home's figures and Reports are worked out from the live records and refresh while open.
+- Every one of these steps is recorded in the Audit trail.
 
 ## Bank accounts
 Where: Bank accounts (/modules/banking). See balances and transactions from all your
@@ -66,7 +87,9 @@ example American Express), tick "This is a credit card". A statement already upl
 Bank accounts → Files can be imported with its "Import" button.
 
 ## Bills to pay (accounts payable)
-Where: Bills to pay (/modules/ap). Add vendors; create purchase orders and submit them for
+Where: Bills to pay (/modules/ap). "Low stock: reorder" at the top lists products to buy
+and creates a purchase order for them in one click. Add vendors; create purchase orders
+(a line can be for a stocked product, so receiving it adds to stock) and submit them for
 approval; approve; receive the goods ("Receive remaining"); record the vendor invoice
 ("Invoice this PO" or "Record vendor invoice"), which is matched to the PO and receipt;
 post it to the ledger; record the payment. "Aging" shows what you owe by how overdue it
@@ -74,12 +97,14 @@ is, and "Reconcile AP to ledger" checks the payables account agrees with open bi
 
 ## Invoices & payments (accounts receivable)
 Where: Invoices & payments (/modules/ar). Add customers (with credit limits); create
-sales orders; reserve stock; "Ship and invoice" creates the invoice and reduces stock;
+sales orders (stock is reserved automatically when available); "Ship and invoice" creates the invoice and reduces stock;
 "Record receipt" applies a customer payment. "Aging" shows what customers owe by age.
 
 ## Orders
 Where: Orders (/modules/orders). Sales orders from creation to shipment and invoice:
-new sales order, reserve stock, ship and invoice, and the order list with status.
+new sales order (its stock is reserved straight away when there is enough), ship and
+invoice (posts revenue and cost of goods to the books), and the order list with status.
+Orders waiting for stock are reserved automatically when purchased stock is received.
 
 ## Customers & deals (CRM)
 Where: Customers & deals (/modules/crm). Leads, contacts, opportunities and activities for
@@ -96,7 +121,9 @@ attention). Add many at once from a CSV with a "Tracking number" column (optiona
 ## Inventory
 Where: Inventory (/modules/inventory). Tabs: Stock (on hand and reserved per product,
 warehouse and location), Products (SKU, name, unit, sales price, standard cost, inventory
-and cost-of-goods accounts) and Warehouses & locations. "Adjust stock" records a quantity
+and cost-of-goods accounts, and an optional reorder point and reorder quantity: when
+available stock falls to the reorder point the product shows on Bills to pay -> Low stock:
+reorder) and Warehouses & locations. "Adjust stock" records a quantity
 in (+) or out (−) with a unit cost and can post the value to the ledger using the posting
 context at the top (ledger, period, offset account).
 
@@ -104,9 +131,11 @@ context at the top (ledger, period, offset account).
 Where: Inventory → Stock → Import stock counts (CSV). Columns: sku, quantity, warehouse,
 and optionally location, unit_cost, name, price. Choose CSV files from your computer or
 "Use CSVs in Inventory files". A preview marks SKUs and warehouses that don't exist yet;
-tick "Create the missing ones" and choose the inventory and cost-of-goods accounts for new
-products. Choose whether the numbers are counted stock (on hand is set to that number) or
-additions (added to on hand). Optionally post the value to the ledger.
+"Create the missing ones" is ticked for you, and the inventory and cost-of-goods accounts
+for new products can be left on "None - choose for me". Choose whether the numbers are
+counted stock (on hand is set to that number) or additions (added to on hand). The value is
+posted to the ledger when a posting context is chosen at the top; otherwise only the stock
+changes.
 
 ## Purchasing & warehouse
 Where: Purchasing & warehouse (/modules/commerce). Quotes, purchase and receiving
@@ -153,13 +182,18 @@ Gusto. A Krov WorkAgent template CSV can be downloaded there. Nothing changes at
 provider; cancel it after your first Krov WorkAgent payroll.
 
 ## Billing & plan (what it costs)
-Where: Billing & plan (/modules/plan). Three monthly plans, each with every feature:
+Where: Billing & plan (/modules/plan). Monthly plans, each with every feature:
 - Starter: $199 a month. Up to 5 people, 100 GB storage, 250 GB archive, 500 Krov AI
   questions a month.
 - Business: $499 a month. Up to 25 people, 500 GB storage, 1 TB archive, 2,500 Krov AI
   questions a month.
-- Enterprise: $999 a month. Up to 50 people, 2 TB storage, 5 TB archive, 7,500 Krov AI
-  questions a month. Dedicated servers from $3,499 a month by arrangement.
+- Enterprise: $1,199 a month. Up to 50 people, 2 TB storage, 5 TB archive, 7,500 Krov AI
+  questions a month.
+- Custom, for more than 50 people, priced by the size of the company: $1,199 for the first
+  50 people plus $22 a month for each person beyond that (for example 100 people: $2,299;
+  200 people: $4,499). Each extra person also adds 40 GB storage, 100 GB archive and 150
+  Krov AI questions a month. The website's estimate page (Pricing -> "Estimate your price")
+  works out the right plan and price for your company, and Billing & plan has a calculator.
 No contracts or setup fees; moving your data in and syncing banks, payroll and carriers are
 free. You pick a plan when you sign up and the owner can change it any time on Billing &
 plan; the invoice on the 1st charges the plan you are on then (the first month only from the
@@ -177,10 +211,13 @@ permissions they have. Deactivate a person to block sign-in immediately. Every o
 checks the person's permissions.
 
 ## Audit trail
-Where: Audit trail (/modules/audit). Shows the latest 100 consequential changes (who,
-what, when), newest first. "Export all changes" downloads the complete history as a file.
-Failed sign-ins and failed signatures are recorded. Audit records cannot be edited or
-deleted.
+Where: Audit trail (/modules/audit). Every change anyone makes anywhere in Krov WorkAgent
+is recorded: who, when, what was done, to which record, with details. It shows the latest
+100, newest first, and updates by itself while open; search finds changes by person,
+action, record type or record. Automatic steps are recorded too (stock reserved, low stock,
+goods received into stock, revenue posted). "Export all changes" downloads the complete
+history with full details as a spreadsheet. Failed sign-ins and failed signatures are
+recorded. Audit records cannot be edited or deleted.
 
 ## 21 CFR Part 11 mode (FDA electronic records)
 Where: Settings → Compliance: 21 CFR Part 11 (owners, with your password). Optional and

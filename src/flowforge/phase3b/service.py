@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from flowforge.connect.replenishment import note_low_stock
 from flowforge.phase2b.posting import PostingError, PostingLine, post_system_journal
 from flowforge.platform.numbering import next_number
 from flowforge.release.models import record_order_status
@@ -168,6 +169,8 @@ class CommerceService:
                     raise Phase3BError(str(exc)) from exc
 
         movement_type = "adjustment_in" if data.quantity > 0 else "adjustment_out"
+        if data.quantity < 0:
+            await note_low_stock(self.db, self.tenant_id, self.user_id, [data.product_id])
 
         self.db.add(
             InventoryMovement(
@@ -234,6 +237,19 @@ class CommerceService:
 
         await self.db.commit()
         await self.db.refresh(order)
+
+        if data.auto_reserve and order.status == "approved":
+            # Placing the order takes the stock off the shelf right away when there is
+            # enough; otherwise it stays approved (and short products show as low stock).
+            try:
+                order = await self.reserve(order.id)
+            except Phase3BError:
+                await self.db.rollback()
+                await note_low_stock(
+                    self.db, self.tenant_id, self.user_id, [line.product_id for line in data.lines]
+                )
+                await self.db.commit()
+                await self.db.refresh(order)
 
         return order
 
@@ -310,6 +326,7 @@ class CommerceService:
 
         order.status = "reserved"
         await record_order_status(self.db, self.tenant_id, order.id, "reserved", self.user_id)
+        await note_low_stock(self.db, self.tenant_id, self.user_id, [ln.product_id for ln in lines])
 
         await self.db.commit()
         await self.db.refresh(order)
@@ -437,6 +454,7 @@ class CommerceService:
             )
         )
         o.status = "invoiced"
+        await note_low_stock(self.db, self.tenant_id, self.user_id, [ln.product_id for ln in lines])
         await record_order_status(
             self.db,
             self.tenant_id,

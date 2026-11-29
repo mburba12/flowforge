@@ -66,6 +66,8 @@ class PurchaseOrderLine(Base):
     quantity: Mapped[Decimal] = mapped_column(Numeric(20, 4))
     unit_price: Mapped[Decimal] = mapped_column(Numeric(20, 4))
     expense_account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"))
+    # A stocked product: receiving the line adds to its stock.
+    product_id: Mapped[UUID | None] = mapped_column(ForeignKey("products.id"), nullable=True)
     received_quantity: Mapped[Decimal] = mapped_column(Numeric(20, 4), default=0)
     invoiced_quantity: Mapped[Decimal] = mapped_column(Numeric(20, 4), default=0)
 

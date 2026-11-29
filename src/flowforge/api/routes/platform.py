@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
-from sqlalchemy import Select, select
+from sqlalchemy import Select, String, cast, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from flowforge.core.security import Principal, current_principal
@@ -60,6 +60,27 @@ def _audit_query(tenant_id: object) -> Select[AuditEntry, str | None]:
     )
 
 
+def _details(payload: object) -> str:
+    """A short, readable line from an entry's details (the export has them in full)."""
+    if not isinstance(payload, dict) or not payload:
+        return ""
+    parts: list[str] = []
+    for key in ("label", "operation"):
+        if payload.get(key):
+            parts.append(str(payload[key]))
+    for key, value in payload.items():
+        if key in ("label", "operation", "request", "ids") or value in (None, "", [], {}):
+            continue
+        if isinstance(value, dict):
+            value = ", ".join(f"{k}: {v}" for k, v in value.items() if v not in (None, ""))
+        elif isinstance(value, list):
+            value = ", ".join(str(v) for v in value[:5])
+        parts.append(f"{key.replace('_', ' ')}: {value}")
+        if len(parts) >= 6:
+            break
+    return " · ".join(parts)[:300]
+
+
 def _audit_row(entry: AuditEntry, email: str | None) -> dict[str, str]:
     return {
         "occurred_at": entry.occurred_at.isoformat() if entry.occurred_at else "",
@@ -67,13 +88,36 @@ def _audit_row(entry: AuditEntry, email: str | None) -> dict[str, str]:
         "action": entry.action,
         "resource_type": entry.resource_type,
         "resource_id": entry.resource_id or "",
+        "details": _details(entry.payload),
     }
 
 
 @router.get("/audit")
-async def audit(p: P, db: D) -> list[dict[str, str]]:
-    """The latest 100 changes (the screen). Every change is in /audit/export."""
-    rows = (await db.execute(_audit_query(p.tenant_id).limit(AUDIT_SCREEN_LIMIT))).all()
+async def audit(
+    p: P,
+    db: D,
+    q: str | None = None,
+    record_type: str | None = None,
+    limit: int = AUDIT_SCREEN_LIMIT,
+) -> list[dict[str, str]]:
+    """The latest changes (100 by default, up to 500), optionally only those matching a
+    search (who, action, record type or record) or one record type. Every change is in
+    /audit/export."""
+    query = _audit_query(p.tenant_id)
+    if record_type:
+        query = query.where(AuditEntry.resource_type == record_type.strip()[:100])
+    if q and q.strip():
+        like = f"%{q.strip()[:100]}%"
+        query = query.where(
+            or_(
+                AuditEntry.action.ilike(like),
+                AuditEntry.resource_type.ilike(like),
+                AuditEntry.resource_id.ilike(like),
+                User.email.ilike(like),
+                cast(AuditEntry.payload, String).ilike(like),
+            )
+        )
+    rows = (await db.execute(query.limit(max(1, min(limit, 500))))).all()
     return [_audit_row(entry, email) for entry, email in rows]
 
 

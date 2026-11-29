@@ -319,6 +319,7 @@ RELEASE_MODULES = {
     "flowforge.release.admin_routes",
     "flowforge.release.operations_routes",
     "flowforge.connect.files",
+    "flowforge.connect.replenishment",
     "flowforge.connect.banking",
     "flowforge.connect.payroll",
     "flowforge.connect.shipping",
@@ -449,9 +450,12 @@ POLICY: dict[str, str] = {
     # operation catalog for the UI (each operation keeps its own permission)
     "flowforge.release.operations_routes:list_operations": AUTHENTICATED,
     # uploads in every section
+    "flowforge.connect.replenishment:list_low_stock": "ap.read",
+    "flowforge.connect.replenishment:set_reorder": "inventory.setup",
     "flowforge.connect.files:upload_file": "documents.upload",
     "flowforge.connect.files:list_files": "documents.read",
     "flowforge.connect.files:download_file": "documents.read",
+    "flowforge.connect.files:file_table": "documents.read",
     "flowforge.connect.files:delete_file": "documents.manage",
     # bank accounts
     "flowforge.connect.banking:banking_overview": "banking.read",
@@ -759,6 +763,13 @@ async def enforce(
             await _require_signature(request, principal, target)
     request.state.permissions = granted
     set_request_permissions(granted)
+    # Every successful change gets an audit entry (platform/audit_capture.py).
+    from flowforge.platform.audit_capture import audit_marks
+
+    marks: list[str] = []
+    audit_marks.set(marks)
+    request.state.audit_marks = marks
+    request.state.audit_principal = principal
     from flowforge.billing.metering import count_request
 
     count_request(principal.tenant_id, request.url.path)

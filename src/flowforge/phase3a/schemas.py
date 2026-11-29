@@ -17,6 +17,8 @@ class POLineCreate(BaseModel):
     quantity: Decimal = Field(gt=0)
     unit_price: Decimal = Field(ge=0)
     expense_account_id: UUID
+    # Optional stocked product: receiving the line adds it to inventory.
+    product_id: UUID | None = None
 
 
 class POCreate(BaseModel):

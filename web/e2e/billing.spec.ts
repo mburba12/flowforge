@@ -12,7 +12,7 @@ test.describe.serial("Billing & plan and screen customization", () => {
     await expect(page.getByRole("heading", { name: "Billing & plan", level: 1 })).toBeVisible();
     // Test workspaces start on Enterprise.
     await expect(page.getByTestId("billing-estimate")).toContainText("Your plan: Enterprise");
-    await expect(page.getByTestId("billing-plan-price")).toContainText("$999");
+    await expect(page.getByTestId("billing-plan-price")).toContainText("$1,199");
     await expect(page.getByTestId("billing-included")).toContainText("Krov AI questions this month");
     await expect(page.getByTestId("billing-invoices")).toContainText("No invoices yet");
 
@@ -23,6 +23,10 @@ test.describe.serial("Billing & plan and screen customization", () => {
     await expect(page.getByTestId("billing-estimate")).toContainText("Your plan: Business");
     await plans.getByTestId("plan-choose-enterprise").click();
     await expect(page.getByTestId("billing-estimate")).toContainText("Your plan: Enterprise");
+
+    // Custom: priced by the size of the company.
+    await plans.getByTestId("custom-people").fill("120");
+    await expect(plans.getByTestId("custom-price")).toContainText("$2,739");
 
     // Saving a card needs the owner's agreement to automatic charges (and Stripe on the server).
     const card = page.getByTestId("billing-card");

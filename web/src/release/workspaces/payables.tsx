@@ -97,7 +97,115 @@ function Vendors({ gl, vendors, refresh, names }: Shared & { names: Map<string, 
   );
 }
 
-function Orders({ gl, vendors, vendorName, version, refresh }: Shared) {
+type LowStock = {
+  product_id: string;
+  sku: string;
+  name: string;
+  on_hand: string;
+  available: string;
+  reorder_point: string | null;
+  waiting_for_orders: string;
+  on_order: string;
+  suggested_quantity: string;
+  unit_cost: string;
+  inventory_account_id: string;
+  covered: boolean;
+};
+
+/** Products at or below their reorder point (sales and stock counts put them here). */
+function Reorder({ vendors, vendorName, version, refresh }: Shared) {
+  const low = useLoad(() => get<LowStock[]>("/api/v1/replenishment/low-stock"), `low:${version}`);
+  const [vendor, setVendor] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [log, onDone] = useActionLog();
+  const items = low.data ?? [];
+  const toOrder = items.filter((i) => !i.covered);
+  if (!low.loading && items.length === 0) return null;
+  const chosen = toOrder.filter((i) => picked.size === 0 || picked.has(i.product_id));
+  return (
+    <Card title="Low stock: reorder" testId="low-stock">
+      <p className="rwMuted small">
+        These products are at or below their reorder point, or have sales orders waiting for stock (kept current from orders, shipments, receipts and stock counts). Pick a vendor and create one purchase order for them; receiving it puts the stock back automatically. Set reorder points on the Inventory page.
+      </p>
+      <Table<LowStock>
+        rows={items}
+        loading={low.loading}
+        error={low.error}
+        columns={[
+          {
+            key: "product_id",
+            label: "",
+            render: (r) =>
+              r.covered ? null : (
+                <input
+                  type="checkbox"
+                  aria-label={`Order ${r.sku}`}
+                  checked={picked.size === 0 || picked.has(r.product_id)}
+                  onChange={(e) =>
+                    setPicked((s) => {
+                      const next = new Set(s.size === 0 ? toOrder.map((x) => x.product_id) : s);
+                      if (e.target.checked) next.add(r.product_id);
+                      else next.delete(r.product_id);
+                      return next;
+                    })
+                  }
+                />
+              ),
+          },
+          { key: "sku", label: "Product", render: (r) => `${r.sku} ${r.name}` },
+          { key: "available", label: "Available", align: "right" },
+          { key: "reorder_point", label: "Reorder at", align: "right", render: (r) => r.reorder_point ?? "—" },
+          { key: "waiting_for_orders", label: "Orders waiting", align: "right", render: (r) => (Number(r.waiting_for_orders) ? r.waiting_for_orders : "—") },
+          { key: "on_order", label: "On order", align: "right" },
+          { key: "suggested_quantity", label: "Order", align: "right", render: (r) => (r.covered ? "on its way" : r.suggested_quantity) },
+        ]}
+      />
+      {toOrder.length ? (
+        <div className="rwActions">
+          <select value={vendor} onChange={(e) => setVendor(e.target.value)} aria-label="Vendor" data-testid="reorder-vendor">
+            <option value="">Choose a vendor…</option>
+            {(vendors.data ?? []).map((v) => (
+              <option key={String(v.id)} value={String(v.id)}>
+                {vendorName(v.id)}
+              </option>
+            ))}
+          </select>
+          <ActionButton
+            label={`Create purchase order (${chosen.length})`}
+            permission="ap.po.write"
+            testId="reorder-create"
+            disabled={!vendor || chosen.length === 0}
+            onDone={(m, ok) => {
+              onDone(m, ok);
+              setPicked(new Set());
+              refresh();
+            }}
+            run={async () => {
+              const po = await post<{ po_number: string }>("/api/v3/purchase-orders", {
+                vendor_id: vendor,
+                currency_code: "USD",
+                order_date: today(),
+                lines: chosen.map((i) => ({
+                  description: `${i.sku} ${i.name}`,
+                  quantity: i.suggested_quantity,
+                  unit_price: i.unit_cost,
+                  expense_account_id: i.inventory_account_id,
+                  product_id: i.product_id,
+                })),
+              });
+              return `Purchase order ${po.po_number} created as a draft for ${chosen.length} product${chosen.length === 1 ? "" : "s"}. Submit and approve it below.`;
+            }}
+          />
+        </div>
+      ) : null}
+      {log}
+    </Card>
+  );
+}
+
+function Orders(props: Shared) {
+  const { gl, vendors, vendorName, version, refresh } = props;
+  const products = useRows("products", String(version));
   const orders = useRows("purchase-orders", String(version));
   const [selected, setSelected] = useState<Row | null>(null);
   const lines = useLoad(
@@ -114,6 +222,8 @@ function Orders({ gl, vendors, vendorName, version, refresh }: Shared) {
     .map((l) => ({ po_line_id: String(l.id), quantity: Number(l.quantity) - Number(l.received_quantity) }))
     .filter((l) => l.quantity > 0);
   return (
+    <>
+    <Reorder {...props} />
     <Grid>
       <Card title="Purchase orders">
         <Table
@@ -211,16 +321,19 @@ function Orders({ gl, vendors, vendorName, version, refresh }: Shared) {
             { name: "description", label: "Item", required: true },
             { name: "quantity", label: "Qty", type: "number", required: true },
             { name: "unit_price", label: "Unit price", type: "number", required: true },
-            { name: "expense_account_id", label: "Expense account", type: "select", options: gl.accountOptions("expense"), required: true },
+            { name: "product_id", label: "Stocked product (receiving adds to stock)", type: "select", options: optionsOf(products.data, (r) => `${String(r.sku)} ${String(r.name)}`) },
+            { name: "expense_account_id", label: "Account", type: "select", options: [...gl.accountOptions("asset"), ...gl.accountOptions("expense")], required: true },
           ],
         }}
         onSaved={refresh}
         onSubmit={async (v, rows) => {
-          const po = await post<{ po_number: string }>("/api/v3/purchase-orders", { ...v, lines: rows });
+          const lines = rows.map(({ product_id, ...rest }) => (product_id ? { ...rest, product_id } : rest));
+          const po = await post<{ po_number: string }>("/api/v3/purchase-orders", { ...v, lines });
           return `Purchase order ${po.po_number} created as draft. Submit it, then another user approves it.`;
         }}
       />
     </Grid>
+    </>
   );
 }
 

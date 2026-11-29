@@ -10,9 +10,16 @@ website cards (`website/index.html`) and the guide must match them.
 |---|---|---|---|---|---|
 | Starter | **$199 / month** | up to 5 | 100 GB | 250 GB | 500 |
 | Business | **$499 / month** | up to 25 | 500 GB | 1 TB | 2,500 |
-| Enterprise | **$999 / month** | up to 50 | 2 TB | 5 TB | 7,500 |
+| Enterprise | **$1,199 / month** | up to 50 | 2 TB | 5 TB | 7,500 |
+| Custom | **$1,199 + $22 per person beyond 50** | 51 to 5,000 | +40 GB each | +100 GB each | +150 each |
 
-Dedicated servers start at $3,499 a month by arrangement (not self-serve).
+Custom is for companies bigger than Enterprise and is priced by size: it starts from
+Enterprise and adds $22 a month for each person beyond 50, a little under Enterprise's own
+~$24 per person (Business is ~$20), so a bigger company pays more in total but less per
+person. Examples: 100 people $2,299; 200 people $4,499; 500 people $11,099. The same formula is in
+`custom_plan()` in `src/flowforge/billing/plans.py`, on Billing & plan and in the
+website (`website/index.html`, `website/estimate.html`, `website/signup.html`) and the app's
+sign-up (`web/src/app/signup`).
 
 * People pick a plan on sign-up (the website passes `?plan=`); the owner changes it in
   **Billing & plan**. A plan smaller than the number of active people is refused.
@@ -68,7 +75,7 @@ plus Stripe's 2.9% + $0.30. For example:
 |---|---|---|---|---|---|
 | Starter (3–5 people, 0.5 GB, 60,000 actions) | $199.00 | $6.07 | ~$2.47 | ~$190.46 | ~96% |
 | Business (10–25 people, 2 GB, 250,000 actions) | $499.00 | $14.77 | ~$10.13 | ~$474.10 | ~95% |
-| Enterprise (up to 50 people, 10 GB, 1.2M actions) | $999.00 | $29.27 | ~$49.40 | ~$920.33 | ~92% |
+| Enterprise (up to 50 people, 10 GB, 1.2M actions) | $1,199.00 | $35.07 | ~$49.40 | ~$1,114.53 | ~93% |
 
 With 50 Starter customers that is $9,950 a month in bills against the fixed ~$133.60 of
 servers. Heavy Krov AI use runs on your own model server, so it costs electricity, not

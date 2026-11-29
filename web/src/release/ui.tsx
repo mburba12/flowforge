@@ -164,8 +164,8 @@ export function ActionButton(props: {
       onClick={async () => {
         setBusy(true);
         try {
-          await props.run();
-          props.onDone(`${props.label}: done`, true);
+          const result = await props.run();
+          props.onDone(typeof result === "string" ? result : `${props.label}: done`, true);
         } catch (error) {
           props.onDone(`${props.label}: ${errorText(error)}`, false);
         } finally {
@@ -205,7 +205,7 @@ function Input(props: { spec: FieldSpec; value: string; onChange: (v: string) =>
   if (spec.type === "select") {
     return (
       <select id={id} name={spec.name} value={props.value} required={spec.required} onChange={(e) => props.onChange(e.target.value)}>
-        <option value="">Select…</option>
+        <option value="">{spec.required ? "Select…" : "None"}</option>
         {(spec.options ?? []).map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}

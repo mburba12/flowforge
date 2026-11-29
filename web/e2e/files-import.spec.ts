@@ -87,4 +87,26 @@ test.describe.serial("Import from the Files drawer", () => {
     await expect(page).toHaveURL(/\/modules\/inventory$/);
     await expect(page.getByTestId("stock-import-preview")).toContainText("SKU-Z");
   });
+
+  test("any section: a spreadsheet's rows become records", async ({ page }) => {
+    await page.goto("/login");
+    await page.locator("#email").fill(email);
+    await page.locator("#password").fill(password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL(/\/modules\/dashboard/);
+
+    await page.goto("/modules/inventory");
+    await page.getByTestId("section-files-button").click();
+    const drawer = page.getByTestId("files-drawer");
+    await drawer.getByRole("button", { name: "Import records from warehouses.csv" }).click();
+    const importer = drawer.getByTestId("record-import");
+    await expect(importer).toContainText("2 rows found");
+    // Code and Name are matched to their columns; Notes is simply not used.
+    await expect(importer.getByTestId("import-mapping")).toContainText("Code");
+    await importer.getByTestId("import-run").click();
+    await expect(importer.getByTestId("import-result")).toContainText("Imported 2 of 2");
+    await drawer.getByRole("button", { name: "Close files" }).click();
+    await page.getByRole("tab", { name: "Warehouses & locations" }).click();
+    await expect(page.getByTestId("warehouses-table")).toContainText("North warehouse");
+  });
 });

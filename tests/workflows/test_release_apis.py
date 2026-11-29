@@ -62,7 +62,9 @@ async def test_period_close_and_reopen(harness: Harness) -> None:
             " ORDER BY occurred_at"
         )
     ]
-    assert actions == ["closed", "reopened"]
+    # Creating the period is in the audit trail too (every change is recorded).
+    assert actions[0] == "created"
+    assert [a for a in actions if a != "created"] == ["closed", "reopened"]
 
 
 async def test_tax_authorities(harness: Harness) -> None:

@@ -247,6 +247,84 @@ async def download_file(db: D, p: P, file_id: UUID) -> Response:
     )
 
 
+_TABLE_ROWS = 5000
+_TABLE_COLUMNS = 100
+
+
+def read_table(filename: str, data: bytes) -> list[list[str]]:
+    """The rows of a CSV, text or Excel (.xlsx) file as text cells (first sheet; at most
+    5,000 rows and 100 columns)."""
+    import csv
+    import io
+
+    ext = file_extension(filename)
+    rows: list[list[str]] = []
+    if ext == "xlsx":
+        from openpyxl import load_workbook  # type: ignore[import-untyped]
+
+        try:
+            book = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        except Exception as exc:  # noqa: BLE001 - any unreadable workbook
+            raise HTTPException(422, "This Excel file could not be read.") from exc
+        sheet = book.worksheets[0]
+        for values in sheet.iter_rows(values_only=True):
+            cells = ["" if v is None else _cell(v) for v in values[:_TABLE_COLUMNS]]
+            if any(c.strip() for c in cells):
+                rows.append(cells)
+            if len(rows) > _TABLE_ROWS:
+                break
+        book.close()
+    elif ext in ("csv", "txt"):
+        text_data = data.decode("utf-8-sig", errors="replace")
+        first = text_data.split("\n", 1)[0]
+        sep = max((",", ";", "\t"), key=first.count)
+        for values in csv.reader(io.StringIO(text_data), delimiter=sep):
+            cells = [v.strip() for v in values[:_TABLE_COLUMNS]]
+            if any(cells):
+                rows.append(cells)
+            if len(rows) > _TABLE_ROWS:
+                break
+    else:
+        raise HTTPException(
+            422, "Only CSV, text and Excel (.xlsx) files can be imported as records."
+        )
+    return rows
+
+
+def _cell(value: object) -> str:
+    from datetime import date as _date
+
+    if isinstance(value, datetime):
+        return (
+            value.date().isoformat() if value.time() == datetime.min.time() else value.isoformat()
+        )
+    if isinstance(value, _date):
+        return value.isoformat()
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+@router.get("/{file_id}/table")
+async def file_table(db: D, p: P, file_id: UUID) -> dict[str, Any]:
+    """A spreadsheet or CSV file's rows, for importing them as records: the first row is
+    taken as column names."""
+    attachment = await _get(db, p, file_id)
+    data = await db.scalar(select(Attachment.content).where(Attachment.id == attachment.id))
+    rows = read_table(attachment.filename, data or b"")
+    if not rows:
+        raise HTTPException(422, "The file has no rows.")
+    width = max(len(r) for r in rows)
+    header = [h or f"Column {i + 1}" for i, h in enumerate(rows[0] + [""] * (width - len(rows[0])))]
+    body = [r + [""] * (width - len(r)) for r in rows[1 : _TABLE_ROWS + 1]]
+    return {
+        "filename": attachment.filename,
+        "columns": header,
+        "rows": body,
+        "truncated": len(rows) > _TABLE_ROWS,
+    }
+
+
 @router.delete("/{file_id}", status_code=204)
 async def delete_file(db: D, p: P, file_id: UUID) -> Response:
     attachment = await _get(db, p, file_id)

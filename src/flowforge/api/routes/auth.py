@@ -145,7 +145,8 @@ async def signup(
         ),
     )
     await enter_tenant_context(db, tenant.id, user.id)
-    await plans.set_plan(db, tenant.id, plans.plan_named(body.plan).code)
+    chosen = plans.plan_named(body.plan, body.plan_users)
+    await plans.set_plan(db, tenant.id, chosen.code, chosen.users)
     await send_verification(db, user)
     await db.commit()
     return SignupResponse(

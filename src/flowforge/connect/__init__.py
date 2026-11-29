@@ -3,10 +3,10 @@ shipping carrier tracking."""
 
 from fastapi import APIRouter
 
-from . import banking, files, payroll, shipping, status
+from . import banking, files, payroll, replenishment, shipping, status
 
 router = APIRouter()
-for module in (files, banking, payroll, shipping, status):
+for module in (files, banking, payroll, shipping, status, replenishment):
     router.include_router(module.router)
 
 MODULES = {
@@ -15,4 +15,5 @@ MODULES = {
     "flowforge.connect.payroll",
     "flowforge.connect.shipping",
     "flowforge.connect.status",
+    "flowforge.connect.replenishment",
 }

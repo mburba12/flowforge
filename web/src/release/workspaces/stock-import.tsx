@@ -207,10 +207,8 @@ export function StockImport(props: {
 
   async function apply() {
     setResult(null);
-    if (ledger && !props.ctx.ready) {
-      setResult({ ok: false, text: `Choose the posting context at the top first (${props.ctx.missing.join(", ")}), or untick "Post value to the ledger".` });
-      return;
-    }
+    // Without a posting context the stock is still imported, just not valued in the ledger.
+    const postValue = ledger && props.ctx.ready;
     if (noWarehouse.length) {
       setResult({ ok: false, text: `${noWarehouse.length} row(s) have no warehouse, and the workspace doesn't have exactly one to default to.` });
       return;
@@ -219,8 +217,15 @@ export function StockImport(props: {
       setResult({ ok: false, text: "Some SKUs or warehouses don't exist yet. Tick “Create the missing ones” or remove those rows." });
       return;
     }
-    if (unknownSkus.length && (!invAccount || !cogsAccount)) {
-      setResult({ ok: false, text: "Choose the inventory and cost-of-goods accounts for the new products." });
+    // "None" for the new products' accounts: pick the likeliest ones.
+    const pick = (type: string, words: RegExp) => {
+      const options = props.gl.accountOptions(type);
+      return (options.find((o) => words.test(o.label)) ?? options[0])?.value ?? "";
+    };
+    const inventoryAccount = invAccount || pick("asset", /inventor|stock/i);
+    const costAccount = cogsAccount || pick("expense", /cost of (goods|sales)|cogs/i);
+    if (unknownSkus.length && (!inventoryAccount || !costAccount)) {
+      setResult({ ok: false, text: "Set up an asset and an expense account (Accounting) so new products can be created." });
       return;
     }
     setBusy("Importing…");
@@ -246,8 +251,8 @@ export function StockImport(props: {
           base_uom: "EA",
           sales_price: String(first?.price ?? 0),
           standard_cost: String(cost),
-          inventory_account_id: invAccount,
-          cogs_account_id: cogsAccount,
+          inventory_account_id: inventoryAccount,
+          cogs_account_id: costAccount,
         });
         prods.set(sku, { id: p.id, sku: original, standard_cost: cost });
       }
@@ -295,7 +300,7 @@ export function StockImport(props: {
             quantity: fmt(delta),
             unit_cost: String(t.cost),
             idempotency_key: `csv-${run}-${i}`,
-            accounting: ledger
+            accounting: postValue
               ? {
                   ledger_id: props.ctx.values.ledger_id,
                   period_id: props.ctx.values.period_id,
@@ -410,7 +415,7 @@ export function StockImport(props: {
             </label>
             <label className="rwCheck">
               <input type="checkbox" checked={ledger} onChange={(e) => setLedger(e.target.checked)} />
-              <span>Post value to the ledger (uses the posting context above)</span>
+              <span>Post value to the ledger (uses the posting context above; skipped if none is chosen)</span>
             </label>
             {unknownSkus.length || unknownWarehouses.length ? (
               <label className="rwCheck">
@@ -426,7 +431,7 @@ export function StockImport(props: {
                 <label>
                   <span>Inventory account for new products</span>
                   <select aria-label="Inventory account for new products" value={invAccount} onChange={(e) => setInvAccount(e.target.value)}>
-                    <option value="">Select…</option>
+                    <option value="">None — choose for me</option>
                     {props.gl.accountOptions("asset").map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
@@ -437,7 +442,7 @@ export function StockImport(props: {
                 <label>
                   <span>Cost-of-goods account for new products</span>
                   <select aria-label="Cost-of-goods account for new products" value={cogsAccount} onChange={(e) => setCogsAccount(e.target.value)}>
-                    <option value="">Select…</option>
+                    <option value="">None — choose for me</option>
                     {props.gl.accountOptions("expense").map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}

@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from flowforge.connect.replenishment import receive_into_stock
 from flowforge.platform.numbering import next_number
 from flowforge.platform.services import record_change
 
@@ -114,6 +115,7 @@ class ProcurementService:
         await self.db.flush()
 
         all_lines_fully_received = True
+        stocked: set[UUID] = set()
 
         for requested_line in data.lines:
             line_statement = select(PurchaseOrderLine).where(
@@ -144,6 +146,18 @@ class ProcurementService:
                     quantity=requested_line.quantity,
                 )
             )
+            if purchase_order_line.product_id is not None:
+                stocked.add(purchase_order_line.product_id)
+                # A stocked product: what arrives goes straight into inventory.
+                await receive_into_stock(
+                    self.db,
+                    self.tenant_id,
+                    self.user_id,
+                    purchase_order_line.product_id,
+                    requested_line.quantity,
+                    purchase_order_line.unit_price,
+                    receipt.receipt_number,
+                )
 
         purchase_order.status = "received" if all_lines_fully_received else "partially_received"
 
@@ -158,8 +172,34 @@ class ProcurementService:
 
         await self.db.commit()
         await self.db.refresh(receipt)
+        if stocked:
+            await self._fill_waiting_orders(stocked)
+            await self.db.refresh(receipt)
 
         return receipt
+
+    async def _fill_waiting_orders(self, product_ids: set[UUID]) -> None:
+        """Stock just arrived: reserve approved sales orders that were waiting for it,
+        oldest first (each one only if all of its lines can now be reserved)."""
+        from sqlalchemy import text
+
+        from flowforge.phase3b.service import CommerceService, Phase3BError
+
+        rows = await self.db.execute(
+            text(
+                "SELECT DISTINCT o.id, o.order_date, o.order_number FROM sales_orders o"
+                " JOIN sales_order_lines l ON l.order_id = o.id"
+                " WHERE o.tenant_id = :t AND o.status = 'approved' AND l.product_id = ANY(:p)"
+                " ORDER BY o.order_date, o.order_number"
+            ),
+            {"t": self.tenant_id, "p": list(product_ids)},
+        )
+        commerce = CommerceService(self.db, self.tenant_id, self.user_id)
+        for order_id, *_ in rows.all():
+            try:
+                await commerce.reserve(order_id)
+            except Phase3BError:
+                await self.db.rollback()
 
     async def invoice(self, data: InvoiceCreate) -> VendorInvoice:
         total = sum(

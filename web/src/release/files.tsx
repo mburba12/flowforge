@@ -8,6 +8,7 @@ import { labelOf, modules } from "@/lib/modules";
 import { del, errorText, get, openFile, upload } from "./client";
 import { useLoad, usePermissions } from "./hooks";
 import { importAction, requestImport } from "./import-files";
+import { RecordImport } from "./record-import";
 import { Card, Notice, Workspace } from "./ui";
 
 export type StoredFile = {
@@ -102,8 +103,8 @@ export function Uploader(props: {
             ok: true,
             text:
               `Uploaded ${done} file${done === 1 ? "" : "s"}.` +
-              (list.some((f) => importAction(props.section, f.name))
-                ? " Uploading only stores a file — click Import next to it to bring its data in."
+              (list.some((f) => importAction(props.section, f.name) || /\.(csv|txt|xlsx)$/i.test(f.name))
+                ? " To bring a spreadsheet's rows in as records, click Import next to it below."
                 : ""),
           },
     );
@@ -169,12 +170,14 @@ export function FileTable(props: {
 }) {
   const { can } = usePermissions();
   const [problem, setProblem] = useState("");
+  const [importing, setImporting] = useState<StoredFile | null>(null);
   if (props.error) return <Notice kind="error">{props.error}</Notice>;
   if (props.loading && !props.files) return <p className="rwMuted">Loading…</p>;
   if (!props.files?.length) return <p className="rwMuted">{props.empty}</p>;
   return (
     <div className="rwTable" data-testid="file-table">
       {problem ? <Notice kind="error">{problem}</Notice> : null}
+      {importing ? <RecordImport section={importing.section} file={importing} onClose={() => setImporting(null)} /> : null}
       <table>
         <thead>
           <tr>
@@ -213,6 +216,18 @@ export function FileTable(props: {
                       }}
                     >
                       Import
+                    </button>
+                  ) : null}
+                  {/\.(csv|txt|xlsx)$/i.test(f.filename) ? (
+                    <button
+                      type="button"
+                      className={importAction(f.section, f.filename) ? "rwBtn" : "rwBtn primary"}
+                      title="Create records from this file's rows"
+                      aria-label={`Import records from ${f.filename}`}
+                      data-testid="file-import-records"
+                      onClick={() => setImporting(f)}
+                    >
+                      {importAction(f.section, f.filename) ? "Import as records" : "Import"}
                     </button>
                   ) : null}
                   <button

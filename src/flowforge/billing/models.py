@@ -34,6 +34,7 @@ class BillingAccount(_Tenant, Base):
     pending_checkout_session: Mapped[str | None] = mapped_column(String(120))
     # starter | business | enterprise (billing/plans.py); migration ff_billing_002
     plan: Mapped[str] = mapped_column(String(20), default="starter", server_default="starter")
+    custom_users: Mapped[int | None] = mapped_column(Integer, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

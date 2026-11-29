@@ -296,7 +296,8 @@ function StatementImport(props: { accounts: Account[]; preset?: File | null; onD
         const form = new FormData();
         form.append("file", chosen);
         if (card) form.append("charges_positive", "true");
-        if (target === "new") form.append("account_name", name);
+        // No name given: call it after the file.
+        if (target === "new") form.append("account_name", name.trim() || chosen.name.replace(/\.[^.]+$/, "").slice(0, 100) || "Imported account");
         else form.append("account_id", target);
         setBusy(true);
         setError("");
@@ -340,8 +341,8 @@ function StatementImport(props: { accounts: Account[]; preset?: File | null; onD
         </label>
         {target === "new" ? (
           <label>
-            <span>Account name</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Operating account at Chase" required data-testid="statement-account-name" />
+            <span>Account name (optional)</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Operating account at Chase" data-testid="statement-account-name" />
           </label>
         ) : null}
       </div>

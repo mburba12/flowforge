@@ -21,6 +21,9 @@ class ProductCreate(BaseModel):
     standard_cost: Decimal = Field(ge=0)
     inventory_account_id: UUID
     cogs_account_id: UUID
+    # Optional: reorder when available stock falls to this point, this many at a time.
+    reorder_point: Decimal | None = Field(default=None, ge=0)
+    reorder_quantity: Decimal | None = Field(default=None, gt=0)
 
 
 class WarehouseCreate(BaseModel):
@@ -66,6 +69,8 @@ class OrderCreate(BaseModel):
     period_id: UUID
     order_date: date
     lines: list[OrderLineCreate] = Field(min_length=1)
+    # Reserve the stock as soon as the order is placed (when it is approved and in stock).
+    auto_reserve: bool = False
 
 
 class ReceiptCreate(BaseModel):

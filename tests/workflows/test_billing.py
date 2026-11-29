@@ -259,34 +259,56 @@ def test_first_month_is_charged_from_the_day_the_account_opened() -> None:
     nov = (date(2026, 11, 1), date(2026, 11, 30))
     assert plans.share_of_month(*nov, date(2026, 10, 3)) == 1
     assert plans.share_of_month(*nov, date(2026, 11, 16)) == Decimal(15) / 30
-    bill = plans.bill(plans.PLANS["business"], Usage(Decimal("0.5"), 60_000, Decimal(0)), Decimal(15) / 30)
+    bill = plans.bill(
+        plans.PLANS["business"], Usage(Decimal("0.5"), 60_000, Decimal(0)), Decimal(15) / 30
+    )
     assert bill["total"] == "249.50" and "part of the month" in bill["lines"][0]["description"]
     assert Decimal(bill["profit"]) > 0
 
 
 async def test_plans_people_limit_and_changing_plan(harness: Harness) -> None:
     h = harness
-    # Test workspaces start on Enterprise; real sign-ups on the plan they picked (Starter by default).
+    # Test workspaces start on Enterprise; real sign-ups on the plan they picked
+    # (Starter by default).
     await h.call("PUT", "/api/v1/account-billing/plan", json={"plan": "starter"})
     summary = await h.call("GET", "/api/v1/account-billing/summary")
     assert summary["plan"]["code"] == "starter" and summary["plan"]["price"] == "199.00"
     assert [p["name"] for p in summary["plans"]] == ["Starter", "Business", "Enterprise"]
     # Only the owner changes the plan.
-    await h.call("PUT", "/api/v1/account-billing/plan", json={"plan": "business"}, as_approver=True, expect=403)
+    await h.call(
+        "PUT",
+        "/api/v1/account-billing/plan",
+        json={"plan": "business"},
+        as_approver=True,
+        expect=403,
+    )
     await h.call("PUT", "/api/v1/account-billing/plan", json={"plan": "gold"}, expect=422)
 
     # Starter includes 5 people.
     people = summary["used"]["people"]
     for n in range(5 - people):
-        await h.post("/api/v1/users", json={"email": f"p{n}-{h.tenant_id.hex[:6]}@example.com", "display_name": f"P{n}", "password": "Person-pass-1234"})
-    extra = {"email": f"extra-{h.tenant_id.hex[:6]}@example.com", "display_name": "Extra", "password": "Person-pass-1234"}
+        await h.post(
+            "/api/v1/users",
+            json={
+                "email": f"p{n}-{h.tenant_id.hex[:6]}@example.com",
+                "display_name": f"P{n}",
+                "password": "Person-pass-1234",
+            },
+        )
+    extra = {
+        "email": f"extra-{h.tenant_id.hex[:6]}@example.com",
+        "display_name": "Extra",
+        "password": "Person-pass-1234",
+    }
     refused = await h.client.post("/api/v1/users", json=extra, headers=h.owner)
     assert refused.status_code == 409 and "Starter plan includes up to 5 people" in refused.text
     changed = await h.call("PUT", "/api/v1/account-billing/plan", json={"plan": "business"})
     assert changed["plan"]["name"] == "Business"
     await h.post("/api/v1/users", json=extra)
     # Six people do not fit Starter any more.
-    back = await h.client.put("/api/v1/account-billing/plan", json={"plan": "starter"}, headers=h.owner)
+    back = await h.client.put(
+        "/api/v1/account-billing/plan", json={"plan": "starter"}, headers=h.owner
+    )
     assert back.status_code == 409 and "up to 5 people" in back.text
 
 
@@ -297,9 +319,17 @@ async def test_krov_ai_questions_per_month(harness: Harness) -> None:
     assert allowed and plan.ai_questions == 500
     await plans.count_ai_question(h.tenant_id)
     today = datetime.now(UTC).date()
-    used = await h.sql("SELECT ai_questions FROM usage_days WHERE tenant_id = :t AND day = :d", t=h.tenant_id, d=today)
+    used = await h.sql(
+        "SELECT ai_questions FROM usage_days WHERE tenant_id = :t AND day = :d",
+        t=h.tenant_id,
+        d=today,
+    )
     assert used[0][0] == 1
-    await h.sql("UPDATE usage_days SET ai_questions = 500 WHERE tenant_id = :t AND day = :d", t=h.tenant_id, d=today)
+    await h.sql(
+        "UPDATE usage_days SET ai_questions = 500 WHERE tenant_id = :t AND day = :d",
+        t=h.tenant_id,
+        d=today,
+    )
     allowed, _ = await plans.ai_question_allowed(h.tenant_id)
     assert not allowed
 
@@ -314,3 +344,33 @@ async def test_preferences(harness: Harness) -> None:
     assert (await h.call("GET", "/api/v1/me/preferences"))["hidden"] == ["home:quick", "nav:crm"]
     # Preferences are per person: the approver's are separate.
     assert (await h.call("GET", "/api/v1/me/preferences", as_approver=True)) == {"hidden": []}
+
+
+async def test_custom_plan_is_priced_by_company_size(harness: Harness) -> None:
+    h = harness
+    summary = await h.call("GET", "/api/v1/account-billing/summary")
+    enterprise = next(p for p in summary["plans"] if p["code"] == "enterprise")
+    assert enterprise["price"] == "1199.00" and "Dedicated" not in enterprise["description"]
+    custom = summary["custom"]
+    assert (custom["base_users"], custom["base_price"], custom["per_user"]) == (
+        50,
+        "1199.00",
+        "22.00",
+    )
+    # Custom is for companies bigger than Enterprise, and says how big.
+    await h.call("PUT", "/api/v1/account-billing/plan", json={"plan": "custom"}, expect=422)
+    await h.call(
+        "PUT", "/api/v1/account-billing/plan", json={"plan": "custom", "users": 40}, expect=422
+    )
+    chosen = await h.call(
+        "PUT", "/api/v1/account-billing/plan", json={"plan": "custom", "users": 120}
+    )
+    plan = chosen["plan"]
+    # $1,199 for 50 people, then $22 for each of the other 70.
+    assert (plan["code"], plan["users"], plan["price"]) == ("custom", 120, "2739.00")
+    assert plan["storage_gb"] == 2000 + 40 * 70 and plan["ai_questions"] == 7500 + 150 * 70
+    summary = await h.call("GET", "/api/v1/account-billing/summary")
+    assert summary["plan"]["price"] == "2739.00"
+    # Per person it costs less than Enterprise, and always more in total.
+    assert Decimal(plan["price"]) / 120 < Decimal("1199") / 50
+    assert plans.custom_plan(51).price > plans.PLANS["enterprise"].price

@@ -218,8 +218,11 @@ function Orders({ ctx, customers, customerName, version, refresh }: Shared) {
             ledger_id: ctx.values.ledger_id,
             period_id: ctx.values.period_id,
             lines: rows,
+            auto_reserve: true,
           });
-          return order.status === "credit_hold" ? `Order created on credit hold (total ${order.total}).` : `Order created and approved (total ${order.total}).`;
+          if (order.status === "credit_hold") return `Order created on credit hold (total ${order.total}).`;
+          if (order.status === "reserved") return `Order created and its stock reserved (total ${order.total}). Ship and invoice it when it goes out.`;
+          return `Order created and approved (total ${order.total}), but there is not enough stock to reserve yet. The short products are on Bills to pay → Low stock: reorder.`;
         }}
       />
     </Grid>

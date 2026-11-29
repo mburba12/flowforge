@@ -63,6 +63,7 @@ async def summary(db: D, p: P) -> dict[str, Any]:
         "exempt": bool(tenant and invoices.exempt(tenant)),
         "plan": plan.view(),
         "plans": [x.view() for x in plans.PLANS.values()],
+        "custom": plans.custom_pricing(),
         "used": {
             "people": await plans.active_people(db, p.tenant_id),
             "storage_gb": str(so_far.storage_gb_months.quantize(Decimal("0.0001"))),
@@ -81,14 +82,24 @@ async def summary(db: D, p: P) -> dict[str, Any]:
 
 class PlanChoice(BaseModel):
     plan: str = Field(min_length=3, max_length=20)
+    # Custom only: how many people it is for.
+    users: int | None = Field(default=None, ge=1, le=plans.CUSTOM_MAX_USERS)
 
 
 @router.put("/plan")
 async def change_plan(body: PlanChoice, db: D, p: P) -> dict[str, Any]:
     """Switch plans; the invoice on the 1st charges the plan in effect then."""
-    chosen = plans.PLANS.get(body.plan.strip().lower())
-    if chosen is None:
-        raise HTTPException(422, "Choose Starter, Business or Enterprise.")
+    code = body.plan.strip().lower()
+    if code == "custom":
+        if body.users is None or body.users < plans.CUSTOM_MIN_USERS:
+            raise HTTPException(
+                422, f"Custom is for {plans.CUSTOM_MIN_USERS} people or more; enter how many."
+            )
+        chosen = plans.custom_plan(body.users)
+    elif code in plans.PLANS:
+        chosen = plans.PLANS[code]
+    else:
+        raise HTTPException(422, "Choose Starter, Business, Enterprise or Custom.")
     people = await plans.active_people(db, p.tenant_id)
     if people > chosen.users:
         raise HTTPException(
@@ -97,7 +108,7 @@ async def change_plan(body: PlanChoice, db: D, p: P) -> dict[str, Any]:
             f" {people}. Deactivate people first, or choose a larger plan.",
         )
     before = (await plans.plan_of(db, p.tenant_id)).code
-    await plans.set_plan(db, p.tenant_id, chosen.code)
+    await plans.set_plan(db, p.tenant_id, chosen.code, chosen.users)
     await record_change(
         db,
         p.tenant_id,
@@ -105,7 +116,7 @@ async def change_plan(body: PlanChoice, db: D, p: P) -> dict[str, Any]:
         "plan_changed",
         "billing_account",
         str(p.tenant_id),
-        {"from": before, "to": chosen.code},
+        {"from": before, "to": chosen.code, "people": chosen.users, "price": str(chosen.price)},
     )
     await db.commit()
     return {"plan": chosen.view()}

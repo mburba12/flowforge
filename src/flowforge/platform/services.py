@@ -17,6 +17,9 @@ async def record_change(
 ) -> None:
     event_payload = payload or {}
     occurred_at = datetime.now(UTC)
+    from flowforge.platform.audit_capture import mark
+
+    mark(action)  # this request's change is in the audit trail
 
     db.add(
         AuditEntry(

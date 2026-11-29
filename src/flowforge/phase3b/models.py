@@ -57,6 +57,9 @@ class Product(Base):
     cogs_account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"))
     allow_negative: Mapped[bool] = mapped_column(Boolean, default=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Reorder when available stock falls to this (Purchasing's low-stock list).
+    reorder_point: Mapped[Decimal | None] = mapped_column(Numeric(20, 4), nullable=True)
+    reorder_quantity: Mapped[Decimal | None] = mapped_column(Numeric(20, 4), nullable=True)
 
 
 class Warehouse(Base):

@@ -22,10 +22,41 @@ type Invoice = {
   lines: Line[];
 } & Record<string, unknown>;
 type PlanInfo = { code: string; name: string; price: string; description: string; users: number; storage_gb: number; archive_gb: number; ai_questions: number };
+type Custom = {
+  base_users: number;
+  base_price: string;
+  per_user: string;
+  min_users: number;
+  max_users: number;
+  base_storage_gb: number;
+  storage_gb_per_user: number;
+  base_archive_gb: number;
+  archive_gb_per_user: number;
+  base_ai_questions: number;
+  ai_questions_per_user: number;
+};
+
+/** The Custom plan for a company of `people` (the server's formula, for the calculator). */
+export function customPlan(c: Custom, people: number): PlanInfo {
+  const users = Math.max(c.min_users, Math.min(c.max_users, Math.round(people) || c.min_users));
+  const extra = users - c.base_users;
+  return {
+    code: "custom",
+    name: "Custom",
+    price: (Number(c.base_price) + Number(c.per_user) * extra).toFixed(2),
+    description: `Sized for ${users.toLocaleString("en-US")} people.`,
+    users,
+    storage_gb: c.base_storage_gb + c.storage_gb_per_user * extra,
+    archive_gb: c.base_archive_gb + c.archive_gb_per_user * extra,
+    ai_questions: c.base_ai_questions + c.ai_questions_per_user * extra,
+  };
+}
+
 type Summary = {
   exempt: boolean;
   plan: PlanInfo;
   plans: PlanInfo[];
+  custom: Custom;
   used: { people: number; storage_gb: string; ai_questions: number; requests: number };
   card: { brand: string; last4: string; exp_month: number; exp_year: number } | null;
   month: { start: string; end: string; today: string };
@@ -169,11 +200,14 @@ function ChoosePlan({ summary, onChange }: { summary: Summary; onChange: () => v
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const manage = loaded && can("account.billing.manage");
 
+  const [people, setPeople] = useState(String(summary.plan.code === "custom" ? summary.plan.users : summary.custom.min_users));
+  const custom = customPlan(summary.custom, Number(people));
+
   async function choose(plan: PlanInfo) {
     setBusy(plan.code);
     setMessage(null);
     try {
-      await put("/api/v1/account-billing/plan", { plan: plan.code });
+      await put("/api/v1/account-billing/plan", plan.code === "custom" ? { plan: "custom", users: plan.users } : { plan: plan.code });
       setMessage({ ok: true, text: `You're now on the ${plan.name} plan. Your next invoice charges ${whole(plan.price)} a month.` });
       onChange();
     } catch (e) {
@@ -212,7 +246,35 @@ function ChoosePlan({ summary, onChange }: { summary: Summary; onChange: () => v
       />
       {!manage && loaded ? <p className="rwMuted small">Only the workspace owner can change the plan.</p> : null}
       {message ? <Notice kind={message.ok ? "ok" : "error"}>{message.text}</Notice> : null}
-      <p className="rwMuted small">Need more than 50 people, or your own dedicated servers (from $3,499 a month)? Contact us.</p>
+      <div className="rwForm" data-testid="custom-plan">
+        <h3>Custom: for companies with more than {summary.custom.base_users} people</h3>
+        <p className="rwMuted small">
+          Enterprise&apos;s {whole(summary.custom.base_price)} for {summary.custom.base_users} people, plus {whole(summary.custom.per_user)} a month for each person beyond that, with storage and Krov AI questions growing to match.
+        </p>
+        <div className="rwInlineForm">
+          <label>
+            <span>People in your company</span>
+            <input type="number" min={summary.custom.min_users} max={summary.custom.max_users} step="1" value={people} onChange={(e) => setPeople(e.target.value)} data-testid="custom-people" />
+          </label>
+          <p className="rwBig" data-testid="custom-price">
+            {whole(custom.price)} <span className="rwMuted small">per month</span>
+          </p>
+        </div>
+        <p className="rwMuted small">
+          Includes up to {num(custom.users)} people, {storage(custom.storage_gb)} storage, {storage(custom.archive_gb)} archive and {num(custom.ai_questions)} Krov AI questions a month.
+        </p>
+        {manage ? (
+          <button
+            type="button"
+            className="rwBtn primary"
+            disabled={!!busy || (summary.plan.code === "custom" && summary.plan.users === custom.users)}
+            onClick={() => choose(custom)}
+            data-testid="plan-choose-custom"
+          >
+            {busy === "custom" ? "Switching…" : summary.plan.code === "custom" ? `Change to ${num(custom.users)} people` : "Switch to Custom"}
+          </button>
+        ) : null}
+      </div>
     </Card>
   );
 }

@@ -68,9 +68,8 @@ PLANS: dict[str, Plan] = {
         Plan(
             "enterprise",
             "Enterprise",
-            Decimal("999.00"),
-            "Higher capacity, administration and integrations."
-            " Dedicated servers from $3,499 a month by arrangement.",
+            Decimal("1199.00"),
+            "Higher capacity, administration and integrations for larger teams.",
             users=50,
             storage_gb=2000,
             archive_gb=5000,
@@ -80,25 +79,82 @@ PLANS: dict[str, Plan] = {
 }
 DEFAULT_PLAN = "starter"
 
+# Custom: for companies bigger than Enterprise, priced by size. It starts from Enterprise
+# and adds, for each person beyond its 50, a little less than Enterprise's own price per
+# person ($1,199 / 50 = about $24; Business is about $20), with Enterprise's storage and
+# Krov AI per person.
+CUSTOM_MIN_USERS = PLANS["enterprise"].users + 1
+CUSTOM_MAX_USERS = 5000
+CUSTOM_PER_USER = Decimal("22.00")
+CUSTOM_STORAGE_GB_PER_USER = 40
+CUSTOM_ARCHIVE_GB_PER_USER = 100
+CUSTOM_AI_PER_USER = 150
 
-def plan_named(code: str | None) -> Plan:
-    return PLANS.get((code or "").strip().lower(), PLANS[DEFAULT_PLAN])
+
+def custom_plan(users: int) -> Plan:
+    """The Custom plan for a company of `users` people (at least 51)."""
+    users = max(CUSTOM_MIN_USERS, min(CUSTOM_MAX_USERS, int(users)))
+    base = PLANS["enterprise"]
+    extra = users - base.users
+    return Plan(
+        "custom",
+        "Custom",
+        base.price + CUSTOM_PER_USER * extra,
+        f"Sized for {users:,} people: every feature, with storage and Krov AI to match.",
+        users=users,
+        storage_gb=base.storage_gb + CUSTOM_STORAGE_GB_PER_USER * extra,
+        archive_gb=base.archive_gb + CUSTOM_ARCHIVE_GB_PER_USER * extra,
+        ai_questions=base.ai_questions + CUSTOM_AI_PER_USER * extra,
+    )
+
+
+def custom_pricing() -> dict[str, Any]:
+    """How Custom is priced, for calculators (the app's and the website's must match)."""
+    base = PLANS["enterprise"]
+    return {
+        "base_users": base.users,
+        "base_price": str(base.price),
+        "per_user": str(CUSTOM_PER_USER),
+        "min_users": CUSTOM_MIN_USERS,
+        "max_users": CUSTOM_MAX_USERS,
+        "base_storage_gb": base.storage_gb,
+        "storage_gb_per_user": CUSTOM_STORAGE_GB_PER_USER,
+        "base_archive_gb": base.archive_gb,
+        "archive_gb_per_user": CUSTOM_ARCHIVE_GB_PER_USER,
+        "base_ai_questions": base.ai_questions,
+        "ai_questions_per_user": CUSTOM_AI_PER_USER,
+    }
+
+
+def plan_named(code: str | None, users: int | None = None) -> Plan:
+    code = (code or "").strip().lower()
+    if code == "custom":
+        return custom_plan(users or CUSTOM_MIN_USERS)
+    return PLANS.get(code, PLANS[DEFAULT_PLAN])
 
 
 async def plan_of(db: AsyncSession, tenant_id: UUID) -> Plan:
-    code = await db.scalar(select(BillingAccount.plan).where(BillingAccount.tenant_id == tenant_id))
-    return plan_named(code)
+    row = (
+        await db.execute(
+            select(BillingAccount.plan, BillingAccount.custom_users).where(
+                BillingAccount.tenant_id == tenant_id
+            )
+        )
+    ).first()
+    return plan_named(row[0], row[1]) if row else PLANS[DEFAULT_PLAN]
 
 
-async def set_plan(db: AsyncSession, tenant_id: UUID, code: str) -> Plan:
-    if code not in PLANS:
+async def set_plan(db: AsyncSession, tenant_id: UUID, code: str, users: int | None = None) -> Plan:
+    if code != "custom" and code not in PLANS:
         raise ValueError(f"Unknown plan {code!r}")
+    plan = plan_named(code, users)
     account = await db.scalar(select(BillingAccount).where(BillingAccount.tenant_id == tenant_id))
     if account is None:
         account = BillingAccount(tenant_id=tenant_id)
         db.add(account)
-    account.plan = code
-    return PLANS[code]
+    account.plan = plan.code
+    account.custom_users = plan.users if plan.code == "custom" else None
+    return plan
 
 
 async def active_people(db: AsyncSession, tenant_id: UUID) -> int:

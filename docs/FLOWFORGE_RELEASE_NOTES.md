@@ -54,8 +54,9 @@ name, email and password. They choose a plan, get their own workspace with every
 and are its administrator. Sign-in and sign-up attempts are limited per address to stop guessing.
 
 **Billing & plan** (sidebar, next to Settings). Three monthly plans, each with every
-feature: Starter $199 (up to 5 people), Business $499 (up to 25) and Enterprise $999 (up to
-50), with storage and Krov AI questions included (see `docs/KROV_PRICING.md`). People pick a
+feature: Starter $199 (up to 5 people), Business $499 (up to 25) and Enterprise $1,199 (up
+to 50), plus Custom for bigger companies ($1,199 + $22 per person beyond 50; the website's
+estimate page works out the plan and price), with storage and Krov AI questions included (see `docs/KROV_PRICING.md`). People pick a
 plan on sign-up; the owner can change it any time. Moving data in and keeping banks, payroll
 and carriers in sync are free. The page shows the plan, what it includes and what has been
 used, this month's amount, the card on file and past invoices. On the 1st of each month
@@ -211,3 +212,19 @@ Integrations are changed only by Owners and Managers.
   invoice posting and receipts do not require a separate approval step.
 * The specification PDFs contain chapter titles only; there are no testable requirements
   beyond the release scope above.
+
+**One connected system** (orders, stock, purchasing, books, audit). A new sales order
+reserves its stock straight away. Products at or below their reorder point (Inventory →
+Products), or with orders waiting for stock, appear on Bills to pay → "Low stock: reorder",
+which creates the purchase order in one click; Home shows "Products to reorder". A purchase
+order line can be for a stocked product, so receiving it adds to stock and reserves orders
+that were waiting. Shipping posts revenue, receivable and cost of goods as before.
+
+**Import any spreadsheet as records.** In every section's Files, a CSV or Excel file has an
+"Import" button: choose what each row creates, match columns to fields ("None" for anything
+the file lacks, or one value for every row), preview, import. Optional choices everywhere
+now offer "None"; the stock importer no longer stops for accounts or ledger settings.
+
+**Complete audit trail.** Every successful change through the app is recorded, including
+modules that did not record their own, with details; the Audit trail screen searches,
+shows details and updates itself.

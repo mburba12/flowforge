@@ -12,8 +12,10 @@ folder (or a zip of its contents) in Cloudflare → Workers & Pages → your pro
 * Passwords are never typed on the website. Log in and Sign up pass the email (and
   business name) to the app in the address fragment (`#email=…`), which browsers do not
   send to any server, and people type their password in the app.
-* Pricing: three monthly plans (Starter $199, Business $499, Enterprise $999), each with
-  every feature; the cards are in `CONFIG.plans` near the bottom of `index.html` and must
+* Pricing: three monthly plans (Starter $199, Business $499, Enterprise $1,199) and Custom
+  for more than 50 people ($1,199 + $22 per person beyond 50, calculator under the cards,
+  and the full estimate page `estimate.html`),
+  each with every feature; the cards are in `CONFIG.plans` near the bottom of `index.html` and must
   match the app (`src/flowforge/billing/plans.py`). Each card opens
   `signup.html?plan=…`, which passes the plan on to the app's sign-up page.
   `enterprise-signup.html` forwards to `signup.html?plan=enterprise`.

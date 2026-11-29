@@ -90,6 +90,7 @@ export const HOME_SECTIONS: readonly (readonly [key: string, label: string])[] =
   ["home:kpi:Bills to pay", "Figure: Bills to pay"],
   ["home:kpi:Packages on the way", "Figure: Packages on the way"],
   ["home:kpi:Payroll waiting on you", "Figure: Payroll waiting on you"],
+  ["home:kpi:Products to reorder", "Figure: Products to reorder"],
   ["home:kpi:Journals to approve or post", "Figure: Journals to approve or post"],
 ];
 

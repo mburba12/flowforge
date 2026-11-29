@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { post, type Row } from "../client";
+import { post, put, type Row } from "../client";
 import { usePostingContext } from "../context";
 import { useRows } from "../hooks";
 import { useImportedFile } from "../import-files";
@@ -118,9 +118,30 @@ export function InventoryWorkspace() {
                 { key: "base_uom", label: "UOM" },
                 { key: "sales_price", label: "Price", align: "right", render: (r) => <Amount value={r.sales_price} /> },
                 { key: "standard_cost", label: "Cost", align: "right", render: (r) => <Amount value={r.standard_cost} /> },
+                { key: "reorder_point", label: "Reorder at", align: "right", render: (r) => (r.reorder_point == null ? "—" : Number(r.reorder_point).toLocaleString("en-US")) },
+                { key: "reorder_quantity", label: "Reorder qty", align: "right", render: (r) => (r.reorder_quantity == null ? "—" : Number(r.reorder_quantity).toLocaleString("en-US")) },
               ]}
             />
           </Card>
+          <Form
+            title="Reorder point"
+            testId="reorder-form"
+            permission="inventory.setup"
+            submitLabel="Save reorder point"
+            fields={[
+              { name: "product_id", label: "Product", type: "select", options: optionsOf(products.data, (p) => `${p.sku} ${p.name}`), required: true },
+              { name: "reorder_point", label: "Reorder when available stock is at or below (empty = never)", type: "number" },
+              { name: "reorder_quantity", label: "Usual order quantity (optional)", type: "number" },
+            ]}
+            onSaved={refresh}
+            onSubmit={async (v) => {
+              await put(`/api/v1/replenishment/products/${v.product_id}`, {
+                reorder_point: v.reorder_point === "" ? null : v.reorder_point,
+                reorder_quantity: v.reorder_quantity === "" ? null : v.reorder_quantity,
+              });
+              return v.reorder_point === "" ? "Reorder point removed." : "Saved. When stock falls to this point it shows on Bills to pay → Low stock: reorder.";
+            }}
+          />
           <Form
             title="New product"
             testId="product-form"
@@ -134,10 +155,13 @@ export function InventoryWorkspace() {
               { name: "standard_cost", label: "Standard cost", type: "number", required: true },
               { name: "inventory_account_id", label: "Inventory account", type: "select", options: gl.accountOptions("asset"), required: true },
               { name: "cogs_account_id", label: "COGS account", type: "select", options: gl.accountOptions("expense"), required: true },
+              { name: "reorder_point", label: "Reorder point (optional)", type: "number" },
+              { name: "reorder_quantity", label: "Reorder quantity (optional)", type: "number" },
             ]}
             onSaved={refresh}
             onSubmit={async (v) => {
-              await post("/api/v3b/products", v);
+              const { reorder_point, reorder_quantity, ...rest } = v;
+              await post("/api/v3b/products", { ...rest, reorder_point: reorder_point || null, reorder_quantity: reorder_quantity || null });
               return `Product ${v.sku} created.`;
             }}
           />

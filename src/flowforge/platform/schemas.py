@@ -37,6 +37,8 @@ class SignupRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=12, max_length=200)
     plan: str | None = Field(default=None, max_length=40)
+    # Custom plan only: how many people it is for.
+    plan_users: int | None = Field(default=None, ge=1, le=5000)
     turnstile_token: str | None = Field(default=None, max_length=4000)
 
 

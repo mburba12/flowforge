@@ -49,6 +49,7 @@ from flowforge.phase4i.router import router as phase4i_router
 from flowforge.phase4j.router import router as phase4j_router
 from flowforge.phase5a.router import router as phase5a_router
 from flowforge.phase5b.router import router as phase5b_router
+from flowforge.platform.audit_capture import AuditCaptureMiddleware
 from flowforge.platform.authorization import (
     build_extended_policy,
     enforce,
@@ -94,6 +95,9 @@ SECURITY_HEADERS = {
     # Business data is never stored by browsers or proxies.
     "Cache-Control": "no-store",
 }
+
+
+app.add_middleware(AuditCaptureMiddleware)
 
 
 @app.middleware("http")

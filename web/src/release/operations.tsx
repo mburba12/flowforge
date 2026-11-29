@@ -52,7 +52,7 @@ export function useOperations(workspace: string) {
 
 // ------------------------------------------------------------------ schema -> fields
 type Kind = "text" | "number" | "integer" | "checkbox" | "select" | "date" | "datetime" | "json" | "ref";
-type Field = { name: string; label: string; kind: Kind; required: boolean; options: string[]; hint: string; schema: Schema; ref?: string };
+export type Field = { name: string; label: string; kind: Kind; required: boolean; options: string[]; hint: string; schema: Schema; ref?: string };
 
 function plain(schema: Schema): Schema {
   const options = schema.anyOf ?? schema.oneOf;
@@ -105,7 +105,7 @@ function fieldFor(name: string, raw: Schema, required: boolean, ref?: string): F
   return { name, label: label(name), kind, required, options: choices(schema), hint: hints.join(", "), schema };
 }
 
-function bodyFields(body: Schema | null): Field[] | null {
+export function bodyFields(body: Schema | null): Field[] | null {
   if (!body) return [];
   const schema = plain(body);
   if (!schema.properties) return null; // not an object: edit the whole body as JSON
@@ -126,7 +126,7 @@ function example(schema: Schema, depth = 0): unknown {
   return "";
 }
 
-function convert(field: Field, value: string): unknown {
+export function convert(field: Field, value: string): unknown {
   switch (field.kind) {
     case "checkbox":
       return value === "true";
@@ -200,7 +200,7 @@ function RefInput(props: { field: Field; id: string; value: string; onChange: (v
   return (
     <span className="rwRef">
       <select id={props.id} value={props.value} required={props.field.required} onChange={(e) => props.onChange(e.target.value)} data-ref={props.field.ref}>
-        <option value="">{rows.loading ? "Loading…" : options.length ? "Choose…" : "No records yet"}</option>
+        <option value="">{rows.loading ? "Loading…" : !props.field.required ? "None" : options.length ? "Choose…" : "No records yet"}</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -220,7 +220,7 @@ function FieldInput(props: { field: Field; id: string; value: string; onChange: 
   if (field.kind === "select")
     return (
       <select id={props.id} value={props.value} required={field.required} onChange={(e) => props.onChange(e.target.value)}>
-        <option value="">Select…</option>
+        <option value="">{field.required ? "Select…" : "None"}</option>
         {field.options.map((o) => (
           <option key={o} value={o}>
             {o}

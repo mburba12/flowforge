@@ -11,8 +11,11 @@ import { clearFragment, finishSignIn, fragmentValues, messageFrom, postJson, rea
 const PLANS = [
   { code: "starter", name: "Starter", price: "$199", detail: "up to 5 people" },
   { code: "business", name: "Business", price: "$499", detail: "up to 25 people" },
-  { code: "enterprise", name: "Enterprise", price: "$999", detail: "up to 50 people" },
+  { code: "enterprise", name: "Enterprise", price: "$1,199", detail: "up to 50 people" },
+  { code: "custom", name: "Custom", price: "priced by size", detail: "more than 50 people" },
 ];
+// Custom: Enterprise's $1,199 for 50 people plus $22 for each person beyond (as the server).
+const customPrice = (people: number) => 1199 + 22 * (Math.max(51, Math.min(5000, Math.round(people) || 51)) - 50);
 
 /** Public sign-up: a new workspace with this person as its owner, then straight in. */
 export default function SignupPage() {
@@ -26,6 +29,7 @@ export default function SignupPage() {
   const [error, setError] = useState("");
   const [bot, setBot] = useState("");
   const [plan, setPlan] = useState("starter");
+  const [people, setPeople] = useState("51");
 
   useEffect(() => {
     if (readSession()?.accessToken) {
@@ -42,6 +46,8 @@ export default function SignupPage() {
     if (given.get("name")) setName(given.get("name") ?? "");
     const picked = (given.get("plan") || new URLSearchParams(window.location.search).get("plan") || "").toLowerCase();
     if (PLANS.some((p) => p.code === picked)) setPlan(picked);
+    const size = given.get("users") || new URLSearchParams(window.location.search).get("users");
+    if (size && Number(size) > 50) setPeople(String(Math.round(Number(size))));
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [router]);
 
@@ -60,6 +66,7 @@ export default function SignupPage() {
         email: email.trim().toLowerCase(),
         password,
         plan,
+        plan_users: plan === "custom" ? Math.max(51, Math.round(Number(people)) || 51) : null,
         turnstile_token: bot || null,
       });
       const payload = await readJson(response);
@@ -92,6 +99,15 @@ export default function SignupPage() {
               </option>
             ))}
           </select>
+          {plan === "custom" ? (
+            <>
+              <label htmlFor="people">People in your company (51 or more)</label>
+              <input id="people" type="number" min={51} max={5000} step={1} value={people} onChange={(e) => setPeople(e.target.value)} disabled={busy} data-testid="signup-people" />
+              <p className="loginAlt" data-testid="signup-custom-price">
+                ${customPrice(Number(people)).toLocaleString("en-US")} a month
+              </p>
+            </>
+          ) : null}
 
           <label htmlFor="organization">Business name</label>
           <input id="organization" value={organization} onChange={(e) => setOrganization(e.target.value)} autoComplete="organization" required disabled={busy} />
