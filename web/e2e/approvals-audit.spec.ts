@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { signIn } from "./auth";
-import { submitOk } from "./ledger";
+import { createLedger, submitOk } from "./ledger";
 
 // Approving your own work (owners always; designated people by a switch in Settings),
 // the full audit export, and record drop-downs in the More tools forms.
@@ -51,6 +51,8 @@ test.describe.serial("Approvals, audit export and record pickers", () => {
   });
 
   test("More tools forms choose records from a drop-down", async ({ page }) => {
+    // Accounts to choose from, without depending on other test files having run first.
+    await createLedger("PK");
     await signIn(page);
     await page.goto("/modules/finance-advanced");
     await page.getByRole("searchbox", { name: "Filter operations" }).fill("budgets");
