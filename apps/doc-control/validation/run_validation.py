@@ -12,6 +12,7 @@ its own test users, so it never touches your documents.
 
 import html
 import json
+import os
 import platform
 import sys
 import time
@@ -22,7 +23,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-BASE = "http://127.0.0.1:8000"
+BASE = os.environ.get("KDC_API_BASE", "http://127.0.0.1:8000")
 DC = BASE + "/api/v1/doc-control"
 STAMP = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
 TAG = uuid.uuid4().hex[:6]
