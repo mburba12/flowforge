@@ -4,9 +4,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { readSession } from "@/lib/session";
+import { signInPage } from "@/release/demo";
 
 /** Pages that work without signing in. */
-export const PUBLIC_ROUTES = new Set(["/login", "/signup", "/onboarding", "/forgot-password", "/reset-password", "/verify-email"]);
+export const PUBLIC_ROUTES = new Set(["/login", "/signup", "/onboarding", "/forgot-password", "/reset-password", "/verify-email", "/demo"]);
 
 const noSubscription = () => () => {};
 
@@ -29,7 +30,7 @@ export function AuthBoundary({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!publicRoute && token === null) {
-      router.replace("/login" as never);
+      router.replace(signInPage() as never); // a demo visitor goes back into their demo
     }
   }, [publicRoute, token, router]);
 

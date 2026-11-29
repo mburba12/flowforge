@@ -218,3 +218,7 @@ a.rwBtn { display: inline-flex; align-items: center; text-decoration: none; just
 .krovAiFoot { margin: 0; padding: 0 14px 10px; }
 @media (max-width: 600px) { .krovAi { right: 12px; bottom: 70px; } .krovAiButton { right: 12px; bottom: 12px; } }
 @media print { .krovAiButton, .krovAi { display: none !important; } }
+
+/* Demo company (website visitors) */
+.demoBanner { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; border: 1px solid #3b82f6; background: rgba(59, 130, 246, 0.1); font-size: 14px; }
+.demoPoints { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }

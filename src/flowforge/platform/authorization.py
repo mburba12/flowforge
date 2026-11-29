@@ -37,6 +37,8 @@ from flowforge.compliance.esign import (
 )
 from flowforge.core.request_context import change_reason
 from flowforge.core.security import Principal, current_principal
+from flowforge.demo.routes import DEMO_MARKER, DEMO_REFUSED
+from flowforge.demo.routes import refused as demo_refused
 from flowforge.platform.approval import SELF_APPROVE, SELF_APPROVE_ROLE, set_request_permissions
 
 CATALOG: dict[str, str] = {
@@ -325,6 +327,7 @@ RELEASE_MODULES = {
     "flowforge.accounts.routes",
     "flowforge.compliance.routes",
     "flowforge.assistant.routes",
+    "flowforge.demo.routes",
 }
 
 AUTHENTICATED = ""  # mapped, but any active user of the tenant may call it
@@ -508,6 +511,7 @@ POLICY: dict[str, str] = {
     # Krov AI: anyone signed in; its lookups use the person's own permissions.
     "flowforge.assistant.routes:status": AUTHENTICATED,
     "flowforge.assistant.routes:chat": AUTHENTICATED,
+    "flowforge.demo.routes:demo_status": AUTHENTICATED,
 }
 
 # Endpoints anyone may call without signing in.
@@ -522,6 +526,9 @@ PUBLIC: set[str] = {
     "flowforge.accounts.routes:verify_email",
     "flowforge.api.routes.health:health",
     "flowforge.support_feedback:submit_problem_report",
+    "flowforge.demo.routes:config",
+    "flowforge.demo.routes:start",
+    "flowforge.demo.routes:resume",
 }
 # Read-only module diagnostics (/phase*/status, /phase1b/health): static, no tenant data.
 _DIAGNOSTIC_PATH = re.compile(r"^/phase[\w/]*/(status|health)$")
@@ -640,7 +647,8 @@ async def load_access(principal: Principal) -> set[str] | None:
                     "  AND m.tenant_id = u.tenant_id AND m.enabled_at IS NOT NULL),"
                     " EXISTS (SELECT 1 FROM revoked_tokens r WHERE r.jti_hash = :j),"
                     " EXISTS (SELECT 1 FROM tenant_compliance c WHERE c.tenant_id = u.tenant_id"
-                    "  AND c.esign_required)"
+                    "  AND c.esign_required),"
+                    " EXISTS (SELECT 1 FROM demo_workspaces d WHERE d.tenant_id = u.tenant_id)"
                     " FROM users u JOIN tenants t ON t.id = u.tenant_id"
                     " WHERE u.id = :u AND u.tenant_id = :t AND u.is_active AND NOT u.is_deleted"
                     " AND NOT t.is_deleted AND t.status = 'active'"
@@ -650,7 +658,7 @@ async def load_access(principal: Principal) -> set[str] | None:
         ).first()
         if active is None:
             return None
-        changed_at, mfa_enabled, revoked, esign_required = active
+        changed_at, mfa_enabled, revoked, esign_required, demo = active
         if revoked:
             return None  # signed out
         if changed_at is not None and principal.issued_at is not None:
@@ -671,7 +679,9 @@ async def load_access(principal: Principal) -> set[str] | None:
             {"u": principal.user_id, "t": principal.tenant_id},
         )
         codes = {row[0] for row in rows}
-        if (
+        if demo:
+            codes.add(DEMO_MARKER)  # a visitor's fake company: no two-step setup to demand
+        elif (
             not mfa_enabled
             and not principal.mfa
             and owner_mfa_required()
@@ -734,6 +744,10 @@ async def enforce(
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
             {"code": "mfa_enrollment_required", "message": "Set up two-step sign-in to continue."},
+        )
+    if DEMO_MARKER in granted and await demo_refused(request):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, {"code": "demo_limited", "message": DEMO_REFUSED}
         )
     if key in DECISIONS and await _decision_requested(request):
         required = DECISIONS[key][1]

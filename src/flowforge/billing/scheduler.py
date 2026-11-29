@@ -17,7 +17,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime
 from uuid import UUID
 
-from sqlalchemy import select, text
+from sqlalchemy import literal_column, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -60,7 +60,14 @@ async def _tenants() -> list[Tenant]:
         return list(
             (
                 await db.scalars(
-                    select(Tenant).where(Tenant.is_deleted.is_(False), Tenant.status == "active")
+                    select(Tenant).where(
+                        Tenant.is_deleted.is_(False),
+                        Tenant.status == "active",
+                        # Demo companies for website visitors are never billed.
+                        Tenant.id.not_in(
+                            select(literal_column("tenant_id")).select_from(text("demo_workspaces"))
+                        ),
+                    )
                 )
             ).all()
         )

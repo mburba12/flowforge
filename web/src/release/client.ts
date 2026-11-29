@@ -2,6 +2,8 @@
 
 import { clearSession, readSession } from "@/lib/session";
 
+import { signInPage } from "./demo";
+
 /** Typed client for the Krov WorkAgent API through the web proxy (/api/flowforge). */
 
 export class ApiError extends Error {
@@ -20,6 +22,10 @@ export type Row = Record<string, unknown>;
 
 function describe(detail: unknown, status: number): string {
   if (typeof detail === "string" && detail.trim()) return detail;
+  // Structured refusals ({code, message}), e.g. what a demo company may not do.
+  if (detail && typeof detail === "object" && !Array.isArray(detail) && typeof (detail as { message?: unknown }).message === "string") {
+    return (detail as { message: string }).message;
+  }
   if (Array.isArray(detail)) {
     const parts = detail
       .map((item) => {
@@ -72,7 +78,7 @@ export async function request<T>(method: string, path: string, body?: unknown, p
   const payload: unknown = response.status === 204 ? null : type.includes("json") ? await response.json() : await response.text();
   if (response.status === 401 && typeof window !== "undefined") {
     clearSession();
-    if (!window.location.pathname.startsWith("/login")) window.location.assign("/login");
+    if (!window.location.pathname.startsWith("/login")) window.location.assign(signInPage());
   }
   const detail = payload && typeof payload === "object" && "detail" in payload ? (payload as { detail: unknown }).detail : payload;
   // Part 11 mode: the action needs an electronic signature; ask for it, then repeat the request once.
@@ -103,7 +109,7 @@ export async function upload<T>(path: string, form: FormData): Promise<T> {
   const payload: unknown = type.includes("json") ? await response.json() : await response.text();
   if (response.status === 401 && typeof window !== "undefined") {
     clearSession();
-    window.location.href = "/login";
+    window.location.href = signInPage();
   }
   if (!response.ok) {
     const detail = payload && typeof payload === "object" && "detail" in payload ? (payload as { detail: unknown }).detail : payload;
@@ -119,7 +125,7 @@ export async function streamJson(path: string, body: unknown, onEvent: (event: R
   const response = await fetch(`/api/flowforge${path}`, { method: "POST", headers, body: JSON.stringify(body), cache: "no-store", signal });
   if (response.status === 401 && typeof window !== "undefined") {
     clearSession();
-    window.location.href = "/login";
+    window.location.href = signInPage();
   }
   if (!response.ok || !response.body) {
     const payload: unknown = await response.json().catch(() => null);

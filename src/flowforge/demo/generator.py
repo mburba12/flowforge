@@ -4,7 +4,7 @@ Every record goes through the same endpoints and rules as a person would use (ba
 journals, approvals, stock reservations, payroll calculation), so the books add up.
 
     DEMO_API=http://127.0.0.1:8000 DEMO_TENANT=<id> DEMO_USER=<id> DEMO_SCALE=10 \
-        python scripts/demo/generate_demo_data.py
+        python -m flowforge.demo.generator
 
 DEMO_SCALE 1 = a small business (25 customers, 40 products, ...); 10 = busy company.
 Tokens are minted for DEMO_USER with the server's signing key (run where the API's
@@ -656,7 +656,7 @@ class Demo:
             ]
         )
         self.runs.append(
-            (run["id"], month, sum(Decimal(str(w.get("employee_taxes", 0) or 0)) for w in workers))
+            (run["id"], month, sum((Decimal(str(w.get("employee_taxes", 0) or 0)) for w in workers), Decimal(0)))
         )
 
     async def payroll(self) -> None:

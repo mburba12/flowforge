@@ -12,6 +12,7 @@ import { SectionFiles } from "@/release/files";
 import { post } from "@/release/client";
 import { useHidden, waitForPreferenceSaves } from "@/release/hooks";
 import { SignatureDialog } from "@/release/compliance";
+import { DemoBanner } from "@/release/demo";
 import { KrovAI } from "@/release/krov-ai";
 import { AccountGate, resetSecurity } from "@/release/security";
 
@@ -89,6 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             Log out
           </button>
         </header>
+        <DemoBanner />
         <AccountGate>{children}</AccountGate>
         <SignatureDialog />
         <KrovAI />

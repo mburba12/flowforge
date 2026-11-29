@@ -49,6 +49,12 @@ export async function finishSignIn(payload: JsonObject): Promise<void> {
   const user = await readJson(me);
   const candidate = user.tenant_id ?? user.tenantId;
   writeSession({ accessToken, tokenType, tenantId: typeof candidate === "string" ? candidate : undefined, user });
+  // A real sign-in ends any demo in this browser (the demo page puts its key back).
+  try {
+    localStorage.removeItem("krov.demoKey");
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 /** Values the website passes in the address fragment (#email=…&plan=…), never sent to a server. */

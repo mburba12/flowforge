@@ -67,6 +67,11 @@ class Settings(BaseSettings):
     assistant_model: str = "qwen2.5:7b"
     # Per person, per hour.
     assistant_hourly_limit: int = 60
+    # Demo companies for website visitors: how many filled, unclaimed ones to keep ready
+    # (0 = off), how long a visitor keeps one, and where the filler reaches this API.
+    demo_pool: int = 0
+    demo_hours: int = 24
+    demo_api_url: str = "http://127.0.0.1:8000"
 
     @field_validator("*", mode="before")
     @classmethod

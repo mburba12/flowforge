@@ -219,4 +219,8 @@ On the website, "Try the demo" opens a private fake company with a year of sampl
 activity: bank transactions, customers and invoices, vendors and bills, products and
 stock, employees and payroll runs, taxes and shipments. Everything works, including Krov
 AI. Nothing is real, nothing is emailed or charged, and the demo is deleted automatically
-after 24 hours. Sign up to start your own company.
+after 24 hours; a banner at the top says how long is left. Coming back in the same browser
+opens the same demo company. Things that would reach real people, money or outside
+services are switched off in a demo: emails, card payments, real bank connections, Gusto,
+carrier accounts, adding people, and password or two-step settings. Click "Get your own
+account" in the banner (or Sign up on the website) to start your own company.
