@@ -198,11 +198,11 @@ function search(question, limit = 4) {
       const idf = Math.log(1 + (INDEX.length - df + 0.5) / (df + 0.5));
       score += (idf * tf * 2.2) / (tf + 1.2 * (0.25 + (0.75 * t.words.length) / AVG));
     }
-    if (score > 0) scored.push([score, t]);
+    if (score > 0) scored.push({ score, topic: t });
   }
-  scored.sort((a, b) => b[0] - a[0]);
-  const best = scored.length ? scored[0][0] : 0;
-  const found = scored.filter(([s]) => s >= best * 0.4).slice(0, limit).map(([, t]) => t);
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored.length ? scored[0].score : 0;
+  const found = scored.filter((s) => s.score >= best * 0.4).slice(0, limit).map((s) => s.topic);
   // Always know what the product is.
   if (!found.some((t) => t.title === TOPICS[0].title)) found.push(INDEX[0]);
   return found;
