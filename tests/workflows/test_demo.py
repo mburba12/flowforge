@@ -27,9 +27,13 @@ async def _exec(statement: str, **params: object) -> list[object]:
 async def demo(harness: Harness, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[UUID]:
     """One ready (empty) demo company; filling it is the generator's job, tested elsewhere."""
     monkeypatch.setattr(settings, "demo_pool", 1)
-    await _exec("UPDATE demo_workspaces SET claimed_at = now() WHERE claimed_at IS NULL")
     tenant_id, _ = await pool.create_empty()
-    await _exec("UPDATE demo_workspaces SET ready_at = now() WHERE tenant_id = :t", t=tenant_id)
+    # Older than any the pool made (so it is handed out first), younger than the
+    # week after which an unclaimed one is replaced.
+    await _exec(
+        "UPDATE demo_workspaces SET ready_at = now() - interval '6 days' WHERE tenant_id = :t",
+        t=tenant_id,
+    )
     try:
         yield tenant_id
     finally:
@@ -62,8 +66,9 @@ async def test_a_visitor_gets_their_own_demo_company(harness: Harness, demo: UUI
     assert again.status_code == 200
     me = (await client.get("/api/v1/me", headers=_auth(again.json()["access_token"]))).json()
     assert UUID(me["tenant_id"]) == demo
-    busy = await client.post("/api/v1/demo/start", json={})
-    assert busy.status_code == 503 and "try again" in busy.json()["detail"]
+    if await pool.ready_count() == 0:  # a running pool may have others ready
+        busy = await client.post("/api/v1/demo/start", json={})
+        assert busy.status_code == 503 and "try again" in busy.json()["detail"]
     wrong = await client.post("/api/v1/demo/resume", json={"resume_key": "x" * 40})
     assert wrong.status_code == 410
 

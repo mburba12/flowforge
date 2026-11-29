@@ -91,6 +91,11 @@ services:
       # days later. Rates are your costs; prices add the margin and card fees.
       FLOWFORGE_BILLING: ${FLOWFORGE_BILLING:-on}
       FLOWFORGE_BILLING_EXEMPT: ${FLOWFORGE_BILLING_EXEMPT:-flowforge-production}
+      # Website "Try the demo": filled demo companies kept ready (0 = demo off), and how
+      # long a visitor keeps one. Krov AI: "off" turns the in-app assistant off.
+      FLOWFORGE_DEMO_POOL: ${FLOWFORGE_DEMO_POOL:-2}
+      FLOWFORGE_DEMO_HOURS: ${FLOWFORGE_DEMO_HOURS:-24}
+      FLOWFORGE_ASSISTANT: ${FLOWFORGE_ASSISTANT:-}
       FLOWFORGE_COST_STORAGE_GB_MONTH: ${FLOWFORGE_COST_STORAGE_GB_MONTH:-2.00}
       FLOWFORGE_COST_PER_1K_REQUESTS: ${FLOWFORGE_COST_PER_1K_REQUESTS:-0.0245}
       FLOWFORGE_TARGET_MARGIN: ${FLOWFORGE_TARGET_MARGIN:-0.70}

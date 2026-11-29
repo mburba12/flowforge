@@ -58,6 +58,8 @@ $env:FLOWFORGE_BILLING = "off"; $env:FLOWFORGE_STRIPE_SECRET_KEY = " "; $env:FLO
 # The browser tests create their own workspace and owner (no authenticator app, no inbox).
 $env:FLOWFORGE_REQUIRE_OWNER_MFA = "off"; $env:FLOWFORGE_REQUIRE_VERIFIED_EMAIL = "off"; $env:FLOWFORGE_ALLOW_BOOTSTRAP = "on"
 $env:FLOWFORGE_TURNSTILE_SITE_KEY = " "; $env:FLOWFORGE_TURNSTILE_SECRET = " "
+# One demo company is enough to prove the pool fills one inside the container (R09b).
+$env:FLOWFORGE_DEMO_POOL = "1"
 # Rehearse moving every stored secret to a brand-new dedicated key (R07b); the
 # production key settings are kept as the "previous" keys so old values stay readable.
 $rehearsalCfg = Read-FFEnvFile $envFile
@@ -138,6 +140,19 @@ try {
         try { & npx.cmd playwright test --reporter=line; if ($LASTEXITCODE) { throw "browser tests failed" } }
         finally { Remove-Item Env:\E2E_API_BASE_URL -ErrorAction SilentlyContinue; Pop-Location }
     }
+    Step "R09b" "Demo pool filled a demo company inside the API container" {
+        $db = Get-FFContainer $project "db"
+        $deadline = (Get-Date).AddMinutes(8)
+        do {
+            $ready = (docker exec $db psql -U flowforge_owner -d flowforge -Atc "SELECT count(*) FROM demo_workspaces WHERE ready_at IS NOT NULL").Trim()
+            if ([int]$ready -ge 1) { break }
+            Start-Sleep -Seconds 15
+        } while ((Get-Date) -lt $deadline)
+        if ([int]$ready -lt 1) { throw "no demo company was filled" }
+        $journals = (docker exec $db psql -U flowforge_owner -d flowforge -Atc "SELECT count(*) FROM journal_entries j JOIN demo_workspaces d ON d.tenant_id = j.tenant_id WHERE d.ready_at IS NOT NULL").Trim()
+        if ([int]$journals -lt 100) { throw "demo company has only $journals journal entries" }
+        "ready demo companies: $ready; their journal entries: $journals"
+    }
     Step "R10" "Backup and restore round trip" {
         $backup = & (Join-Path $PSScriptRoot "Backup-FlowForge.ps1") -Project $project -Label "rehearsal" | Select-Object -Last 1
         $db = Get-FFContainer $project "db"
@@ -177,7 +192,7 @@ try {
     if (-not $KeepStack) {
         try { Invoke-FFCompose -Project $project -Arguments @("down", "-v", "--remove-orphans") -Description "remove rehearsal stack" | Out-Null } catch { Write-Warning $_.Exception.Message }
     }
-    Remove-Item Env:\FF_WEB_PORT, Env:\FF_API_PORT, Env:\FF_DB_PORT, Env:\COMPOSE_PROFILES, Env:\FLOWFORGE_TUNNEL_TOKEN, Env:\FLOWFORGE_RATE_LIMITS, Env:\FLOWFORGE_BILLING, Env:\FLOWFORGE_STRIPE_SECRET_KEY, Env:\FLOWFORGE_SMTP_HOST, Env:\FLOWFORGE_REQUIRE_OWNER_MFA, Env:\FLOWFORGE_REQUIRE_VERIFIED_EMAIL, Env:\FLOWFORGE_ALLOW_BOOTSTRAP, Env:\FLOWFORGE_TURNSTILE_SITE_KEY, Env:\FLOWFORGE_TURNSTILE_SECRET, Env:\FLOWFORGE_CREDENTIALS_KEY, Env:\FLOWFORGE_CREDENTIALS_KEY_PREVIOUS -ErrorAction SilentlyContinue
+    Remove-Item Env:\FF_WEB_PORT, Env:\FF_API_PORT, Env:\FF_DB_PORT, Env:\COMPOSE_PROFILES, Env:\FLOWFORGE_TUNNEL_TOKEN, Env:\FLOWFORGE_RATE_LIMITS, Env:\FLOWFORGE_BILLING, Env:\FLOWFORGE_STRIPE_SECRET_KEY, Env:\FLOWFORGE_SMTP_HOST, Env:\FLOWFORGE_REQUIRE_OWNER_MFA, Env:\FLOWFORGE_REQUIRE_VERIFIED_EMAIL, Env:\FLOWFORGE_ALLOW_BOOTSTRAP, Env:\FLOWFORGE_TURNSTILE_SITE_KEY, Env:\FLOWFORGE_TURNSTILE_SECRET, Env:\FLOWFORGE_DEMO_POOL, Env:\FLOWFORGE_CREDENTIALS_KEY, Env:\FLOWFORGE_CREDENTIALS_KEY_PREVIOUS -ErrorAction SilentlyContinue
     $results | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $out "results.json") -Encoding UTF8
     $summary = @("FLOWFORGE CUTOVER REHEARSAL $stamp", "") + ($results | ForEach-Object { "{0} {1} {2} ({3}s) {4}" -f $_.status, $_.id, $_.step, $_.seconds, $_.detail })
     $failed = @($results | Where-Object status -eq "FAIL").Count
