@@ -131,6 +131,10 @@ try {
     Step "R09" "Signed-in browser tests against the rehearsal API" {
         Push-Location (Join-Path $root "web")
         $env:E2E_API_BASE_URL = "http://127.0.0.1:8300"
+        # Build first: the browser tests serve the local production build, which is
+        # otherwise whatever was last built and can predate the code being rehearsed.
+        & npm.cmd run build | Out-Host
+        if ($LASTEXITCODE) { Remove-Item Env:\E2E_API_BASE_URL -ErrorAction SilentlyContinue; Pop-Location; throw "web build failed" }
         try { & npx.cmd playwright test --reporter=line; if ($LASTEXITCODE) { throw "browser tests failed" } }
         finally { Remove-Item Env:\E2E_API_BASE_URL -ErrorAction SilentlyContinue; Pop-Location }
     }
