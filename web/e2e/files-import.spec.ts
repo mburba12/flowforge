@@ -26,6 +26,7 @@ test.describe.serial("Import from the Files drawer", () => {
     await store(request, token, "banking", "Checking1.csv", '"11/07/2026","-45.20","*","","AMAZON MKTPLACE"\n"11/08/2026","2500.00","*","1043","PAYROLL ACME"\n');
     await store(request, token, "shipping", "tracking.csv", "Tracking number,Reference\n1Z999AA10123456784,PO-77\n");
     await store(request, token, "inventory", "count.csv", "sku,quantity,warehouse\nSKU-Z,5,MAIN\n");
+    await store(request, token, "inventory", "warehouses.csv", "Code,Name,Notes\nNORTH,North warehouse,Main dock\nSOUTH,South warehouse,\n");
   });
 
   test("Banking: import a Wells Fargo file from Files, then a credit card statement", async ({ page }) => {
@@ -101,6 +102,12 @@ test.describe.serial("Import from the Files drawer", () => {
     await drawer.getByRole("button", { name: "Import records from warehouses.csv" }).click();
     const importer = drawer.getByTestId("record-import");
     await expect(importer).toContainText("2 rows found");
+    // Choose what each row creates: a warehouse.
+    const kind = importer.getByTestId("import-kind");
+    const labels = await kind.locator("option").allTextContents();
+    const warehouse = labels.find((l) => /warehouse/i.test(l) && !/location|transfer|stock/i.test(l));
+    expect(warehouse, labels.join(" | ")).toBeTruthy();
+    await kind.selectOption({ label: warehouse! });
     // Code and Name are matched to their columns; Notes is simply not used.
     await expect(importer.getByTestId("import-mapping")).toContainText("Code");
     await importer.getByTestId("import-run").click();

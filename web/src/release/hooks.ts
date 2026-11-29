@@ -38,7 +38,19 @@ export function useLoad<T>(loader: () => Promise<T>, key: string): Loaded<T> {
     };
   }, [key, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
+  // Records created elsewhere on the page (an import from the Files drawer): show them.
+  useEffect(() => {
+    window.addEventListener(RECORDS_CHANGED, reload);
+    return () => window.removeEventListener(RECORDS_CHANGED, reload);
+  }, [reload]);
   return { ...state, reload };
+}
+
+const RECORDS_CHANGED = "ff:records-changed";
+
+/** Tell every list on the page to load again (after records were created in bulk). */
+export function announceRecordsChanged(): void {
+  window.dispatchEvent(new Event(RECORDS_CHANGED));
 }
 
 /** Rows of a business-browser resource (tenant scoped). */

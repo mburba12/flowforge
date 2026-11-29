@@ -221,7 +221,7 @@ function Orders({ ctx, customers, customerName, version, refresh }: Shared) {
             auto_reserve: true,
           });
           if (order.status === "credit_hold") return `Order created on credit hold (total ${order.total}).`;
-          if (order.status === "reserved") return `Order created and its stock reserved (total ${order.total}). Ship and invoice it when it goes out.`;
+          if (order.status === "reserved") return `Order approved and its stock reserved (total ${order.total}). Ship and invoice it when it goes out.`;
           return `Order created and approved (total ${order.total}), but there is not enough stock to reserve yet. The short products are on Bills to pay → Low stock: reorder.`;
         }}
       />

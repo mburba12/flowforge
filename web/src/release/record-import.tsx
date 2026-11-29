@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { errorText, get, list, request, type Row } from "./client";
 import { bodyFields, convert, recordLabel, type Catalog, type Field, type Operation } from "./operations";
+import { announceRecordsChanged } from "./hooks";
 import { Card, Notice } from "./ui";
 
 /**
@@ -161,6 +162,7 @@ export function RecordImport(props: { section: string; file: { id: string; filen
     }
     setResult(outcome);
     setBusy(false);
+    if (outcome.done) announceRecordsChanged();
   }
 
   if (error) return <Notice kind="error">{error}</Notice>;

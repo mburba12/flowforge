@@ -79,12 +79,13 @@ test.describe.serial("Inventory and order-to-cash in the browser", () => {
     }
   });
 
-  test("reserve, ship and invoice with visible status history, then receive payment", async ({ page }) => {
+  test("reserved on creation; ship and invoice with visible status history, then receive payment", async ({ page }) => {
     await signIn(page);
     await page.goto("/modules/orders");
     await setContext(page, ledger, { "AR control account": "ar", "Cash account": "cash" });
     await page.getByTestId("orders-table").locator("tr", { hasText: customer }).first().click();
-    await act(page, "order-reserve", "Reserve stock");
+    // Its stock was reserved when the order was created (orders reserve automatically).
+    await expect(page.getByTestId("order-detail")).toContainText("reserved");
     await page.getByLabel("Payment due").fill("2030-12-31");
     await act(page, "order-ship", "Ship and invoice");
     const detail = page.getByTestId("order-detail");

@@ -100,7 +100,10 @@ test.describe.serial("Account security in the browser", () => {
   test("forgot and reset password pages", async ({ page }) => {
     await page.goto("/login");
     await page.getByRole("link", { name: "Forgot your password?" }).click();
+    // The sign-in page has an #email box too: wait for the reset page before typing.
+    await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
     await page.locator("#email").fill("someone@example.com");
+    await expect(page.getByRole("button", { name: "Send reset link" })).toBeEnabled();
     await page.getByRole("button", { name: "Send reset link" }).click();
     await expect(page.getByTestId("forgot-sent")).toContainText("If that email has an account");
     await page.goto("/reset-password");
