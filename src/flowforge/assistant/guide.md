@@ -8,8 +8,9 @@ from them.
 Krov WorkAgent is one app that runs a small or mid-size business: bank accounts, bills to
 pay, customer invoices and payments, accounting (general ledger), taxes, sales orders,
 customers and deals, shipments, inventory, purchasing, employees and payroll, files, and
-an audit trail. Every feature is included for every account. Customers pay only for the
-storage and activity they use; moving data in and keeping it in sync are free.
+an audit trail. Every plan includes every feature; plans are a flat monthly price and differ
+in how many people, how much storage and how many Krov AI questions they include. Moving
+data in and keeping it in sync are free.
 
 ## Signing up and signing in
 Where: the sign-in page (/login). Anyone can create an account with "Create an account": your business name,
@@ -151,12 +152,22 @@ check the preview, and import. Gusto can also be connected directly by signing i
 Gusto. A Krov WorkAgent template CSV can be downloaded there. Nothing changes at your old
 provider; cancel it after your first Krov WorkAgent payroll.
 
-## Billing & usage (what it costs)
-Where: Billing & usage (/modules/plan). Every feature is included. You pay only for what
-you use: storage and activity. The first transfer of your data and keeping it in sync are
-free. The cost calculator shows what a month would cost for your usage. At the end of each
-month an invoice is emailed to the account's email, and the card on file is charged 3
-business days later. You can pay early with "Pay now", and add or remove the card there.
+## Billing & plan (what it costs)
+Where: Billing & plan (/modules/plan). Three monthly plans, each with every feature:
+- Starter: $199 a month. Up to 5 people, 100 GB storage, 250 GB archive, 500 Krov AI
+  questions a month.
+- Business: $499 a month. Up to 25 people, 500 GB storage, 1 TB archive, 2,500 Krov AI
+  questions a month.
+- Enterprise: $999 a month. Up to 50 people, 2 TB storage, 5 TB archive, 7,500 Krov AI
+  questions a month. Dedicated servers from $3,499 a month by arrangement.
+No contracts or setup fees; moving your data in and syncing banks, payroll and carriers are
+free. You pick a plan when you sign up and the owner can change it any time on Billing &
+plan; the invoice on the 1st charges the plan you are on then (the first month only from the
+day the account opened). The page shows what your plan includes and what you have used.
+Adding more people than your plan includes is refused until you move to a larger plan; when
+the month's Krov AI questions are used up, Krov AI pauses until the 1st. On the 1st an
+invoice is emailed to the account's email, and the card on file is charged 3 business days
+later. You can pay early with "Pay now", and add or remove the card there.
 
 ## Users, roles and permissions
 Where: Settings → Users and Roles & permissions (/modules/settings). Create or invite

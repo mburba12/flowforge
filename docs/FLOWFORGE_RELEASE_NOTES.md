@@ -50,17 +50,19 @@ for your email and opens the app's sign-in page with it filled in; passwords are
 typed in the app.
 
 **Sign up.** Anyone can create an account from the website or at `/signup`: business name,
-name, email and password. They get their own workspace, every feature included, and are
-its administrator. Sign-in and sign-up attempts are limited per address to stop guessing.
+name, email and password. They choose a plan, get their own workspace with every feature,
+and are its administrator. Sign-in and sign-up attempts are limited per address to stop guessing.
 
-**Billing & usage** (sidebar, next to Settings). Customers pay only for what they use:
-storage and activity. Moving data in and keeping banks, payroll and carriers in sync are
-free. The page shows this month's estimated bill, a **cost calculator**, the card on file and
-past invoices. On the 1st of each month every customer is emailed an invoice for the month
-before; the card on file is charged automatically 3 business days later, and the email says
-which card, how much and on what day. Cards are saved on Stripe's secure page, after the
-owner agrees to automatic monthly charges. Prices are set at a 70% margin after card fees
-(see `docs/KROV_PRICING.md`). Your own workspace is never billed.
+**Billing & plan** (sidebar, next to Settings). Three monthly plans, each with every
+feature: Starter $199 (up to 5 people), Business $499 (up to 25) and Enterprise $999 (up to
+50), with storage and Krov AI questions included (see `docs/KROV_PRICING.md`). People pick a
+plan on sign-up; the owner can change it any time. Moving data in and keeping banks, payroll
+and carriers in sync are free. The page shows the plan, what it includes and what has been
+used, this month's amount, the card on file and past invoices. On the 1st of each month
+every customer is emailed an invoice for the month before; the card on file is charged
+automatically 3 business days later, and the email says which card, how much and on what
+day. Cards are saved on Stripe's secure page, after the owner agrees to automatic monthly
+charges. Your own workspace is never billed.
 
 **Customize your screen** (Settings). Each person can hide any sidebar section, Home page
 part or Home figure they do not use, and show it again any time. It is saved to their

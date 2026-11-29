@@ -87,7 +87,7 @@ async def chat(body: ChatIn, request: Request, p: P) -> StreamingResponse:
         raise HTTPException(
             429,
             f"Your company has used this month's {plan.ai_questions:,} {NAME} questions on the"
-            f" {plan.name} plan. A larger plan includes more (Billing & usage).",
+            f" {plan.name} plan. A larger plan includes more (Billing & plan).",
         )
     await plans.count_ai_question(p.tenant_id)
     token = request.headers.get("authorization", "")

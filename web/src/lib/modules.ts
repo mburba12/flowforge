@@ -46,7 +46,7 @@ export const navGroups: readonly NavGroup[] = [
     label: null,
     items: [
       ["documents", "Files", "documents"],
-      ["plan", "Billing & usage", "billing"],
+      ["plan", "Billing & plan", "billing"],
       ["settings", "Settings", "settings"],
     ],
   },

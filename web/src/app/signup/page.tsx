@@ -8,6 +8,12 @@ import { BotCheck } from "@/components/bot-check";
 import { readSession } from "@/lib/session";
 import { clearFragment, finishSignIn, fragmentValues, messageFrom, postJson, readJson } from "@/lib/signin";
 
+const PLANS = [
+  { code: "starter", name: "Starter", price: "$199", detail: "up to 5 people" },
+  { code: "business", name: "Business", price: "$499", detail: "up to 25 people" },
+  { code: "enterprise", name: "Enterprise", price: "$999", detail: "up to 50 people" },
+];
+
 /** Public sign-up: a new workspace with this person as its owner, then straight in. */
 export default function SignupPage() {
   const router = useRouter();
@@ -19,6 +25,7 @@ export default function SignupPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [bot, setBot] = useState("");
+  const [plan, setPlan] = useState("starter");
 
   useEffect(() => {
     if (readSession()?.accessToken) {
@@ -33,6 +40,8 @@ export default function SignupPage() {
     if (given.get("company")) setOrganization(given.get("company") ?? "");
     if (given.get("email")) setEmail(given.get("email") ?? "");
     if (given.get("name")) setName(given.get("name") ?? "");
+    const picked = (given.get("plan") || new URLSearchParams(window.location.search).get("plan") || "").toLowerCase();
+    if (PLANS.some((p) => p.code === picked)) setPlan(picked);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [router]);
 
@@ -50,7 +59,7 @@ export default function SignupPage() {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         password,
-        plan: "usage",
+        plan,
         turnstile_token: bot || null,
       });
       const payload = await readJson(response);
@@ -73,8 +82,17 @@ export default function SignupPage() {
           <img src="/krov-workagent-logo.svg" alt="Krov WorkAgent" width={230} height={40} />
         </div>
         <h1 id="signup-title">Create your account</h1>
-        <p>Your own Krov WorkAgent workspace, with every feature included. You pay only for the storage and activity you use; moving your data in is free.</p>
+        <p>Your own Krov WorkAgent workspace. Every plan includes every feature, billed monthly; moving your data in is free and you can change plans any time.</p>
         <form onSubmit={submit} noValidate data-testid="signup-form">
+          <label htmlFor="plan">Plan</label>
+          <select id="plan" value={plan} onChange={(e) => setPlan(e.target.value)} disabled={busy} data-testid="signup-plan">
+            {PLANS.map((p) => (
+              <option key={p.code} value={p.code}>
+                {p.name}: {p.price} a month, {p.detail}
+              </option>
+            ))}
+          </select>
+
           <label htmlFor="organization">Business name</label>
           <input id="organization" value={organization} onChange={(e) => setOrganization(e.target.value)} autoComplete="organization" required disabled={busy} />
 

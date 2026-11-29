@@ -147,7 +147,7 @@ def invoice_email(
         )
     else:
         payment = (
-            f"There is no card on file. Please add one in Krov WorkAgent (Settings, then Billing & usage) "
+            f"There is no card on file. Please add one in Krov WorkAgent (Settings, then Billing & plan) "
             f"before {charge_day}; it will be charged {_money(invoice.total)} automatically on that day."
         )
     subject = f"Krov WorkAgent invoice {invoice.number} for {period}: {_money(invoice.total)}"
@@ -246,7 +246,7 @@ async def _email_failure(
     retry = (
         f"We will try again on {_long(invoice.charge_on)}."
         if invoice.status == "failed"
-        else "Please update your card in Settings, then Billing & usage, and pay the invoice there."
+        else "Please update your card in Settings, then Billing & plan, and pay the invoice there."
     )
     text_body = (
         f"The automatic payment of {_money(invoice.total)} for invoice {invoice.number} did not go through: "

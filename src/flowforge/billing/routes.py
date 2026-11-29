@@ -1,4 +1,4 @@
-"""Billing & usage for a workspace (its card, its usage, its invoices, the calculator) and
+"""Billing & plan for a workspace (its plan, card, usage and invoices) and
 each person's screen preferences (sections they hid)."""
 
 from datetime import UTC, datetime

@@ -1,9 +1,27 @@
-# Krov WorkAgent: cloud costs and usage pricing
+# Krov WorkAgent: plans and cloud costs
 
-Every feature is included for every customer. Customers pay only for what they use:
-**storage** (their records and files) and **activity** (actions in the app). Moving data
-in (payroll, bank statement and shipment imports) and keeping it in sync (bank feeds,
-tracking refresh, Gusto) are free. Each customer's bill is therefore different.
+Three flat monthly plans per workspace. **Every plan includes every feature**; plans differ
+in how many people, how much storage and how many Krov AI questions they include. Moving
+data in (payroll, bank statement and shipment imports) and keeping it in sync (bank feeds,
+tracking refresh, Gusto) are free. The plans live in `src/flowforge/billing/plans.py`; the
+website cards (`website/index.html`) and the guide must match them.
+
+| Plan | Price | People | Storage | Archive | Krov AI questions / month |
+|---|---|---|---|---|---|
+| Starter | **$199 / month** | up to 5 | 100 GB | 250 GB | 500 |
+| Business | **$499 / month** | up to 25 | 500 GB | 1 TB | 2,500 |
+| Enterprise | **$999 / month** | up to 50 | 2 TB | 5 TB | 7,500 |
+
+Dedicated servers start at $3,499 a month by arrangement (not self-serve).
+
+* People pick a plan on sign-up (the website passes `?plan=`); the owner changes it in
+  **Billing & plan**. A plan smaller than the number of active people is refused.
+* Adding or reactivating a person beyond the plan is refused with a message to upgrade.
+* When the month's Krov AI questions are used up, Krov AI answers "used up for this month"
+  until the 1st. Storage is shown against the plan but not enforced.
+* Workspaces that existed before plans (migration `ff_billing_002`) start on Starter.
+* The app still measures storage and activity, to show usage and to work out your cost and
+  margin on each invoice (`cost_basis`, `profit`, `margin` on the invoice record).
 
 ## 1. What running it in the cloud costs you (per month)
 
@@ -41,64 +59,46 @@ only Stripe, email and Plaid apply.
 
 A person working in the app all day makes roughly 200–400 actions (each screen loads a few).
 
-## 3. The price formula (70% margin on every invoice)
+## 3. What a plan leaves you
 
-```
-price = (usage cost + $0.30) ÷ (1 − 0.70 − 0.029)
-      = (usage cost + $0.30) ÷ 0.271
-```
+Your cost of a typical customer is a few dollars of storage and activity a month (section 2)
+plus Stripe's 2.9% + $0.30. For example:
 
-After Stripe takes 2.9% + $0.30, exactly 70% of every invoice is left over as profit. The
-customer sees these unit prices:
+| Plan | Price | Card fee | Typical usage cost | Profit | Margin |
+|---|---|---|---|---|---|
+| Starter (3–5 people, 0.5 GB, 60,000 actions) | $199.00 | $6.07 | ~$2.47 | ~$190.46 | ~96% |
+| Business (10–25 people, 2 GB, 250,000 actions) | $499.00 | $14.77 | ~$10.13 | ~$474.10 | ~95% |
+| Enterprise (up to 50 people, 10 GB, 1.2M actions) | $999.00 | $29.27 | ~$49.40 | ~$920.33 | ~92% |
 
-| | Customer price |
-|---|---|
-| Storage | **$7.38 per GB per month** |
-| Activity | **$0.09 per 1,000 actions** |
-| Card processing | **$1.11 per monthly payment** |
-| Every feature, data migration, bank / payroll / carrier sync | **Included, $0** |
+With 50 Starter customers that is $9,950 a month in bills against the fixed ~$133.60 of
+servers. Heavy Krov AI use runs on your own model server, so it costs electricity, not
+per-question fees; the monthly question allowance keeps it bounded.
 
-## 4. What customers would pay (calculated by the app's own billing code)
+## 4. Things to know before launch
 
-| Customer | Storage | Actions / month | Bill | Your cost | Card fee | Profit | Margin |
-|---|---|---|---|---|---|---|---|
-| Solo / very light | 0.1 GB | 8,000 | **$2.57** | $0.40 | $0.37 | $1.80 | 70% |
-| Small business (3–5 people) | 0.5 GB | 60,000 | **$10.22** | $2.47 | $0.60 | $7.15 | 70% |
-| Growing business | 2 GB | 250,000 | **$38.47** | $10.13 | $1.42 | $26.93 | 70% |
-| Busy company | 10 GB | 1,200,000 | **$183.40** | $49.40 | $5.62 | $128.38 | 70% |
-| Large company | 40 GB | 5,000,000 | **$748.34** | $202.50 | $22.00 | $523.84 | 70% |
+* **Your own workspace** (`flowforge-production`) is never billed and has no limits
+  (`FLOWFORGE_BILLING_EXEMPT`).
+* **The first month** is charged from the day the account opened (for example, opening on
+  the 21st of a 30-day month pays 10/30 of the plan).
+* **Changing a price:** edit `PLANS` in `src/flowforge/billing/plans.py`, the cards in
+  `website/index.html`, the "Billing & plan" topic in `src/flowforge/assistant/guide.md`
+  and the pricing rule in `cloudflare/krov-ai-worker/worker.template.js` (then run
+  `scripts/website/build_krov_ai_worker.py` and redeploy the Worker).
+* **Cheaper file storage later:** uploaded files are stored in the database today. Moving
+  files to Cloudflare R2 ($0.015 per GB-month, no download fees) would cut the cost of
+  file-heavy customers. That is a future change.
 
-## 5. Things to know before launch
-
-* **Bills are much lower than the old plans.** The old Starter and Business plans were
-  $199 and $499 a month. At cost plus 70%, a typical small business pays about $10 a
-  month. The margin is 70%, but the dollars per customer are small, so revenue depends on
-  having many customers.
-* **The 70% assumes the servers are used.** Unit costs assume the database holds about
-  30 GB and the server handles about 3 million actions a month. Until customers use that
-  much, part of the fixed $133.60 is not covered. Break-even on the fixed cost alone is
-  roughly $490 a month in total bills (about 50 small businesses). When usage grows past
-  the plan, a larger server raises cost and capacity together, so the unit costs stay
-  about the same.
-* **Changing a rate:** the settings are in `.env.production` (`FLOWFORGE_COST_STORAGE_GB_MONTH`,
-  `FLOWFORGE_COST_PER_1K_REQUESTS`, `FLOWFORGE_TARGET_MARGIN`). Customer prices follow
-  automatically. Update the website calculator (`krov-config.js`) to match.
-* **Your own workspace** (`flowforge-production`) is never billed (`FLOWFORGE_BILLING_EXEMPT`).
-* **Cheaper file storage later:** uploaded files are stored in the database today, at $2.00
-  per GB. Moving files to Cloudflare R2 ($0.015 per GB-month, no download fees) would make
-  file-heavy customers much cheaper. That is a future change.
-
-## 6. How billing runs
+## 5. How billing runs
 
 1. Usage is recorded all month: activity as it happens, storage once a day.
 2. On the **1st of each month**, every customer gets an invoice for the month before. It
-   is emailed to the workspace's owners and lists storage, activity and card processing.
+   is emailed to the workspace's owners for the plan's monthly price.
    It says which card will be charged, the amount, and the date: **3 business days after
    the invoice** (weekends and US bank holidays skipped).
 3. On that date the saved card is **charged automatically**. If it is declined, the owners
    get an email and the charge is retried the next business day (3 tries in total). After
-   that, the owner can pay from Billing & usage.
-4. Customers add a card in **Billing & usage**. They first tick that they authorize
+   that, the owner can pay from Billing & plan.
+4. Customers add a card in **Billing & plan**. They first tick that they authorize
    automatic monthly charges, then type the card on Stripe's secure page. Krov WorkAgent
    only ever stores Stripe's reference, the brand, the last 4 digits and the expiry.
 

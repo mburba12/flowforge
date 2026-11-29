@@ -1,8 +1,8 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 
-import { del, errorText, get, post } from "../client";
+import { del, errorText, get, post, put } from "../client";
 import { useLoad, usePermissions } from "../hooks";
 import { ActionButton, Badge, Card, Grid, Notice, RequiresPermission, Table, Workspace, useActionLog } from "../ui";
 
@@ -21,12 +21,14 @@ type Invoice = {
   last_error: string | null;
   lines: Line[];
 } & Record<string, unknown>;
+type PlanInfo = { code: string; name: string; price: string; description: string; users: number; storage_gb: number; archive_gb: number; ai_questions: number };
 type Summary = {
   exempt: boolean;
-  rates: { storage_gb_month: string; per_1k_requests: string; payment_processing: string; margin: string };
+  plan: PlanInfo;
+  plans: PlanInfo[];
+  used: { people: number; storage_gb: string; ai_questions: number; requests: number };
   card: { brand: string; last4: string; exp_month: number; exp_year: number } | null;
   month: { start: string; end: string; today: string };
-  so_far: { storage_gb: string; requests: number };
   estimate: Quote;
   invoices: Invoice[];
   payments_ready: boolean;
@@ -35,27 +37,15 @@ type Summary = {
 };
 
 const usd = (value: string | number) => Number(value).toLocaleString("en-US", { style: "currency", currency: "USD" });
+const whole = (value: string | number) => Number(value).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const longDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-
-function QuoteTable({ quote, testId }: { quote: Quote; testId?: string }) {
-  return (
-    <Table
-      testId={testId}
-      rows={[...quote.lines.map((l) => ({ ...l })), { code: "total", description: "Total", quantity: "", unit: "", unit_price: "", amount: quote.total }]}
-      columns={[
-        { key: "description", label: "What", render: (r) => (r.code === "total" ? <b>Total</b> : String(r.description)) },
-        { key: "quantity", label: "Used", render: (r) => (r.code === "total" ? "" : `${Number(r.quantity).toLocaleString("en-US", { maximumFractionDigits: 3 })} ${r.unit}`) },
-        { key: "unit_price", label: "Price each", align: "right", render: (r) => (r.unit_price ? `$${Number(r.unit_price).toFixed(4).replace(/0{1,2}$/, "")}` : "") },
-        { key: "amount", label: "Amount", align: "right", render: (r) => (r.code === "total" ? <b>{usd(String(r.amount))}</b> : usd(String(r.amount))) },
-      ]}
-    />
-  );
-}
+const num = (value: string | number) => Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const storage = (gb: number) => (gb >= 1000 ? `${num(gb / 1000)} TB` : `${gb} GB`);
 
 export function PlanWorkspace() {
   return (
-    <Workspace title="Billing & usage" description="Every feature is included. You pay only for the storage and activity you use; moving data in and keeping it in sync are free." accent="#8b7cff">
-      <RequiresPermission permission="account.billing.read" area="Billing & usage">
+    <Workspace title="Billing & plan" description="One monthly price per workspace. Every plan includes every feature; plans differ in how many people, how much storage and how many Krov AI questions they include." accent="#8b7cff">
+      <RequiresPermission permission="account.billing.read" area="Billing & plan">
         <PlanContent />
       </RequiresPermission>
     </Workspace>
@@ -69,22 +59,39 @@ function PlanContent() {
   const s = summary.data;
   if (summary.error) return <Notice kind="error">{summary.error}</Notice>;
   if (!s) return <p className="rwMuted">Loading…</p>;
+  const included: { what: string; used: string; plan: string }[] = [
+    { what: "People", used: num(s.used.people), plan: `up to ${num(s.plan.users)}` },
+    { what: "Storage", used: `${num(s.used.storage_gb)} GB`, plan: storage(s.plan.storage_gb) },
+    { what: "Krov AI questions this month", used: num(s.used.ai_questions), plan: num(s.plan.ai_questions) },
+  ];
+  const partial = s.estimate.lines.some((l) => Number(l.quantity) < 1);
   return (
     <>
-      {s.exempt ? <Notice kind="info">This is your own business workspace: it is never billed. The figures below show what it would cost a customer.</Notice> : null}
+      {s.exempt ? <Notice kind="info">This is your own business workspace: it is never billed and has no limits. The figures below show what a customer on this plan would pay.</Notice> : null}
       <Grid>
-        <Card title={`This month so far (${longDate(s.month.start)} – today)`} testId="billing-estimate">
-          <p className="rwMuted small">
-            Storage averages {Number(s.so_far.storage_gb).toLocaleString("en-US", { maximumFractionDigits: 3 })} GB; {s.so_far.requests.toLocaleString("en-US")} actions so far. Estimated bill for the whole month:
+        <Card title={`Your plan: ${s.plan.name}`} testId="billing-estimate">
+          <p data-testid="billing-plan-price" className="rwBig">
+            {whole(s.plan.price)} <span className="rwMuted small">per month</span>
           </p>
-          <QuoteTable quote={s.estimate} testId="billing-estimate-table" />
-          <p className="rwMuted small">
-            Your invoice is emailed on the 1st of next month. The card on file is charged automatically {s.charge_after_business_days} business days later.
+          <p className="rwMuted small">{s.plan.description}</p>
+          <Table
+            testId="billing-included"
+            rows={included}
+            columns={[
+              { key: "what", label: "Included" },
+              { key: "used", label: "Used", align: "right" },
+              { key: "plan", label: "Your plan", align: "right" },
+            ]}
+          />
+          <p className="rwMuted small" data-testid="billing-this-month">
+            This month ({longDate(s.month.start)} – {longDate(s.month.end)}): <b>{usd(s.estimate.total)}</b>
+            {partial ? " (charged from the day your account opened)" : ""}. Your invoice is emailed on the 1st of next month and the card on file is charged automatically{" "}
+            {s.charge_after_business_days} business days later.
           </p>
         </Card>
         <CardOnFile summary={s} onChange={refresh} />
       </Grid>
-      <Calculator rates={s.rates} />
+      <ChoosePlan summary={s} onChange={refresh} />
       <Invoices invoices={s.invoices} onChange={refresh} />
     </>
   );
@@ -156,48 +163,56 @@ function CardOnFile({ summary, onChange }: { summary: Summary; onChange: () => v
   );
 }
 
-function Calculator({ rates }: { rates: Summary["rates"] }) {
-  const [storage, setStorage] = useState("1");
-  const [actions, setActions] = useState("50000");
-  const [quote, setQuote] = useState<Quote | null>(null);
-  const [error, setError] = useState("");
-  async function run(event?: FormEvent) {
-    event?.preventDefault();
-    setError("");
+function ChoosePlan({ summary, onChange }: { summary: Summary; onChange: () => void }) {
+  const { can, loaded } = usePermissions();
+  const [busy, setBusy] = useState("");
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const manage = loaded && can("account.billing.manage");
+
+  async function choose(plan: PlanInfo) {
+    setBusy(plan.code);
+    setMessage(null);
     try {
-      setQuote(await post<Quote>("/api/v1/account-billing/calculator", { storage_gb: storage || "0", requests: Math.round(Number(actions || 0)) }));
+      await put("/api/v1/account-billing/plan", { plan: plan.code });
+      setMessage({ ok: true, text: `You're now on the ${plan.name} plan. Your next invoice charges ${whole(plan.price)} a month.` });
+      onChange();
     } catch (e) {
-      setError(errorText(e));
+      setMessage({ ok: false, text: errorText(e) });
+    } finally {
+      setBusy("");
     }
   }
+
   return (
-    <Card title="Cost calculator" testId="billing-calculator">
-      <p className="rwMuted small">
-        Prices: storage {usd(rates.storage_gb_month)} per GB per month · activity {usd(rates.per_1k_requests)} per 1,000 actions · card processing {usd(rates.payment_processing)} per monthly payment. Every feature is
-        included; moving your data in and syncing banks, payroll and carriers are free.
-      </p>
-      <form className="rwForm rwInlineForm" onSubmit={run}>
-        <label>
-          <span>Storage (GB)</span>
-          <input type="number" min="0" step="0.1" value={storage} onChange={(e) => setStorage(e.target.value)} data-testid="calc-storage" />
-        </label>
-        <label>
-          <span>Actions per month</span>
-          <input type="number" min="0" step="1000" value={actions} onChange={(e) => setActions(e.target.value)} data-testid="calc-actions" />
-        </label>
-        <button type="submit" className="rwBtn primary" data-testid="calc-run">
-          Calculate
-        </button>
-      </form>
-      {error ? <Notice kind="error">{error}</Notice> : null}
-      {quote ? (
-        <>
-          <p data-testid="calc-total" className="rwBig">
-            {usd(quote.total)} <span className="rwMuted small">per month</span>
-          </p>
-          <QuoteTable quote={quote} />
-        </>
-      ) : null}
+    <Card title="Plans" testId="billing-plans">
+      <p className="rwMuted small">Every plan includes every feature. Moving your data in and syncing banks, payroll and carriers are free. Change plans any time; the invoice on the 1st charges the plan you are on then.</p>
+      <Table<PlanInfo>
+        testId="billing-plan-table"
+        rows={summary.plans}
+        columns={[
+          { key: "name", label: "Plan", render: (p) => (p.code === summary.plan.code ? <b>{p.name} (yours)</b> : p.name) },
+          { key: "price", label: "Per month", align: "right", render: (p) => whole(p.price) },
+          { key: "users", label: "People", align: "right", render: (p) => `up to ${num(p.users)}` },
+          { key: "storage_gb", label: "Storage", align: "right", render: (p) => storage(p.storage_gb) },
+          { key: "archive_gb", label: "Archive", align: "right", render: (p) => storage(p.archive_gb) },
+          { key: "ai_questions", label: "Krov AI questions / month", align: "right", render: (p) => num(p.ai_questions) },
+          {
+            key: "code",
+            label: "",
+            render: (p) =>
+              p.code === summary.plan.code ? (
+                <Badge value="current" />
+              ) : manage ? (
+                <button type="button" className="rwBtn" disabled={!!busy} onClick={() => choose(p)} data-testid={`plan-choose-${p.code}`}>
+                  {busy === p.code ? "Switching…" : `Switch to ${p.name}`}
+                </button>
+              ) : null,
+          },
+        ]}
+      />
+      {!manage && loaded ? <p className="rwMuted small">Only the workspace owner can change the plan.</p> : null}
+      {message ? <Notice kind={message.ok ? "ok" : "error"}>{message.text}</Notice> : null}
+      <p className="rwMuted small">Need more than 50 people, or your own dedicated servers (from $3,499 a month)? Contact us.</p>
     </Card>
   );
 }

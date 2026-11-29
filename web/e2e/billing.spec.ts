@@ -2,23 +2,27 @@ import { expect, test } from "@playwright/test";
 
 import { signIn } from "./auth";
 
-// Billing & usage (estimate, calculator, card on file, invoices) and hiding / showing
-// parts of the screen (Settings -> Customize your screen).
+// Billing & plan (plan, what's included, changing plan, card on file, invoices) and hiding /
+// showing parts of the screen (Settings -> Customize your screen).
 
-test.describe.serial("Billing & usage and screen customization", () => {
-  test("owner sees this month's estimate and prices a month with the calculator", async ({ page }) => {
+test.describe.serial("Billing & plan and screen customization", () => {
+  test("owner sees their plan and can change it", async ({ page }) => {
     await signIn(page);
-    await page.locator(".side").getByRole("link", { name: "Billing & usage" }).click();
-    await expect(page.getByRole("heading", { name: "Billing & usage", level: 1 })).toBeVisible();
-    await expect(page.getByTestId("billing-estimate-table")).toContainText("Storage");
-    await expect(page.getByTestId("billing-estimate-table")).toContainText("Card payment processing");
+    await page.locator(".side").getByRole("link", { name: "Billing & plan" }).click();
+    await expect(page.getByRole("heading", { name: "Billing & plan", level: 1 })).toBeVisible();
+    // Test workspaces start on Enterprise.
+    await expect(page.getByTestId("billing-estimate")).toContainText("Your plan: Enterprise");
+    await expect(page.getByTestId("billing-plan-price")).toContainText("$999");
+    await expect(page.getByTestId("billing-included")).toContainText("Krov AI questions this month");
     await expect(page.getByTestId("billing-invoices")).toContainText("No invoices yet");
 
-    const calc = page.getByTestId("billing-calculator");
-    await calc.getByTestId("calc-storage").fill("0.3");
-    await calc.getByTestId("calc-actions").fill("40000");
-    await calc.getByTestId("calc-run").click();
-    await expect(calc.getByTestId("calc-total")).toContainText("$6.94");
+    const plans = page.getByTestId("billing-plans");
+    await expect(plans).toContainText("Starter");
+    await plans.getByTestId("plan-choose-business").click();
+    await expect(plans).toContainText("You're now on the Business plan");
+    await expect(page.getByTestId("billing-estimate")).toContainText("Your plan: Business");
+    await plans.getByTestId("plan-choose-enterprise").click();
+    await expect(page.getByTestId("billing-estimate")).toContainText("Your plan: Enterprise");
 
     // Saving a card needs the owner's agreement to automatic charges (and Stripe on the server).
     const card = page.getByTestId("billing-card");
@@ -32,6 +36,7 @@ test.describe.serial("Billing & usage and screen customization", () => {
     await signIn(page, "approver");
     await page.goto("/modules/plan");
     await expect(page.getByTestId("billing-card")).toContainText("Only the workspace owner can change the card");
+    await expect(page.getByTestId("billing-plans")).toContainText("Only the workspace owner can change the plan");
   });
 
   test("each person can hide and show sidebar sections and home parts", async ({ page }) => {

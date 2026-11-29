@@ -28,7 +28,8 @@ test.describe.serial("Sign in and sign up from the website", () => {
     const email = `founder-${tag}@example.com`;
     await page.goto(`/signup#plan=business&company=${encodeURIComponent(company)}&email=${encodeURIComponent(email)}`);
     const form = page.getByTestId("signup-form");
-    await expect(page.locator(".loginCard")).toContainText("pay only for the storage and activity you use");
+    await expect(page.locator(".loginCard")).toContainText("Every plan includes every feature");
+    await expect(form.getByTestId("signup-plan")).toHaveValue("business"); // the plan picked on the website
     await expect(form.locator("#organization")).toHaveValue(company);
     await expect(form.locator("#email")).toHaveValue(email);
     await form.locator("#name").fill("Pat Founder");
@@ -43,6 +44,8 @@ test.describe.serial("Sign in and sign up from the website", () => {
     // The founder administers the new workspace.
     await page.goto("/modules/settings");
     await expect(page.getByTestId("users-table")).toContainText(email);
+    await page.goto("/modules/plan");
+    await expect(page.getByTestId("billing-estimate")).toContainText("Your plan: Business");
     await page.getByRole("button", { name: "Log out" }).click();
 
     // Signing up again with the same email is refused with a clear message.

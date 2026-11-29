@@ -105,7 +105,7 @@ async def _check_seats(db: AsyncSession, tenant_id: UUID) -> None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             f"Your {plan.name} plan includes up to {plan.users} people. Choose a larger plan in"
-            " Billing & usage, or deactivate someone first.",
+            " Billing & plan, or deactivate someone first.",
         )
 
 
