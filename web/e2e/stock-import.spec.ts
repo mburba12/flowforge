@@ -66,8 +66,8 @@ test.describe.serial("Import stock counts from CSV", () => {
     });
     // Choosing a file replaces the preview with that file's rows.
     await expect(preview).toContainText("SKU-B");
-    await card.getByLabel("Inventory account for new products").selectOption({ label: "1300 Inventory" });
-    await card.getByLabel("Cost-of-goods account for new products").selectOption({ label: "5000 Cost of goods sold" });
+    await card.getByLabel("Inventory account for new products").selectOption({ label: "GL · 1300 Inventory" });
+    await card.getByLabel("Cost-of-goods account for new products").selectOption({ label: "GL · 5000 Cost of goods sold" });
     await card.getByTestId("stock-import-apply").click();
     await expect(card.locator(".rwNotice.ok")).toContainText("1 stock line adjusted; created 1 product and 1 warehouse");
 
