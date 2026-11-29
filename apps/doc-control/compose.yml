@@ -44,7 +44,7 @@ services:
       FLOWFORGE_DATABASE_URL: postgresql+asyncpg://flowforge_app:${KDC_APP_DB_PASSWORD}@db:5432/flowforge
       FLOWFORGE_JWT_SECRET: ${KDC_JWT_SECRET}
       FLOWFORGE_ACCESS_TOKEN_MINUTES: "30"
-      FLOWFORGE_PUBLIC_URL: http://localhost:${KDC_PORT:-3100}
+      FLOWFORGE_PUBLIC_URL: http://localhost:${KDC_PORT:-3200}
       FLOWFORGE_SUPPORT_OUTBOX: /data/support-outbox
       FLOWFORGE_MAIL_OUTBOX: /data/mail-outbox
       # a local evaluation copy: no card billing, no outgoing email, no AI assistant;
@@ -84,7 +84,7 @@ services:
     environment:
       FLOWFORGE_API_BASE_URL: http://api:8000
     ports:
-      - "127.0.0.1:${KDC_PORT:-3100}:3000"
+      - "127.0.0.1:${KDC_PORT:-3200}:3000"
     depends_on:
       api:
         condition: service_healthy

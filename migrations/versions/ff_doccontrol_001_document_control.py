@@ -276,11 +276,13 @@ def upgrade() -> None:
     )
     for statement in INDEXES:
         op.execute(statement)
-    # Signatures and record history: insert and read only, for the application role.
+    # Signatures, record history and the audit trail: insert and read only, for the
+    # application role. audit_entries was already revoked by ff_part11_001, but a database
+    # restored from a pg_dump backup gets the default privileges back; revoke it again.
     op.execute(
         "DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'flowforge_app') THEN"
-        f" REVOKE UPDATE, DELETE, TRUNCATE ON {', '.join(_APPEND_ONLY)} FROM flowforge_app;"
-        " END IF; END $$"
+        f" REVOKE UPDATE, DELETE, TRUNCATE ON {', '.join((*_APPEND_ONLY, 'audit_entries'))}"
+        " FROM flowforge_app; END IF; END $$"
     )
     # References stay inside one company; Part 11 workspaces keep the record history.
     op.execute("SELECT ff_install_same_tenant_triggers()")

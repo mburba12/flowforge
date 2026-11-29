@@ -1,7 +1,7 @@
 #!/bin/sh
 # Starts Krov Document Control on macOS or Linux (Docker Desktop / Docker Engine required).
 # First start: creates .env with random passwords, builds the app (5-15 minutes, needs
-# internet for the build only) and opens http://localhost:3100.
+# internet for the build only) and opens http://localhost:3200.
 set -eu
 cd "$(dirname "$0")"
 
@@ -22,14 +22,14 @@ if [ ! -f .env ]; then
     echo "KDC_DB_OWNER_PASSWORD=$(secret 32)"
     echo "KDC_APP_DB_PASSWORD=$(secret 32)"
     echo "KDC_JWT_SECRET=$(secret 48)"
-    echo "KDC_PORT=3100"
+    echo "KDC_PORT=3200"
     if [ -f app/Dockerfile ]; then echo "KDC_SOURCE=./app"; fi
   } > .env
   chmod 600 .env
   echo "Created .env with new random passwords."
 fi
 PORT=$(sed -n 's/^KDC_PORT=//p' .env)
-PORT=${PORT:-3100}
+PORT=${PORT:-3200}
 
 echo "Building and starting Krov Document Control (the first time takes several minutes)..."
 docker compose --env-file .env up -d --build

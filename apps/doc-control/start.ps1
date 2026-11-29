@@ -1,6 +1,6 @@
 # Starts Krov Document Control on this computer (Docker Desktop required).
 # First start: creates .env with random passwords, builds the app (5-15 minutes, needs
-# internet for the build only) and opens http://localhost:3100 in your browser.
+# internet for the build only) and opens http://localhost:3200 in your browser.
 $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 
@@ -33,14 +33,14 @@ if (-not (Test-Path -LiteralPath $envFile)) {
         "KDC_DB_OWNER_PASSWORD=$(New-Secret)",
         "KDC_APP_DB_PASSWORD=$(New-Secret)",
         "KDC_JWT_SECRET=$(New-Secret 48)",
-        "KDC_PORT=3100"
+        "KDC_PORT=3200"
     )
     if (Test-Path -LiteralPath (Join-Path $PSScriptRoot "app\Dockerfile")) { $lines += "KDC_SOURCE=./app" }
     [System.IO.File]::WriteAllLines($envFile, $lines)
     Write-Host "Created .env with new random passwords."
 }
 $port = ((Get-Content -LiteralPath $envFile | Where-Object { $_ -match "^KDC_PORT=" }) -replace "^KDC_PORT=", "")
-if (-not $port) { $port = "3100" }
+if (-not $port) { $port = "3200" }
 
 Write-Host "Building and starting Krov Document Control (the first time takes several minutes)..."
 docker compose --env-file .env up -d --build
