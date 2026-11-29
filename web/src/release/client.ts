@@ -112,6 +112,35 @@ export async function upload<T>(path: string, form: FormData): Promise<T> {
   return payload as T;
 }
 
+/** POST JSON and read a newline-delimited JSON stream (Krov AI answers as they are written). */
+export async function streamJson(path: string, body: unknown, onEvent: (event: Record<string, string>) => void, signal?: AbortSignal): Promise<void> {
+  const headers = authHeaders();
+  headers.set("content-type", "application/json");
+  const response = await fetch(`/api/flowforge${path}`, { method: "POST", headers, body: JSON.stringify(body), cache: "no-store", signal });
+  if (response.status === 401 && typeof window !== "undefined") {
+    clearSession();
+    window.location.href = "/login";
+  }
+  if (!response.ok || !response.body) {
+    const payload: unknown = await response.json().catch(() => null);
+    const detail = payload && typeof payload === "object" && "detail" in payload ? (payload as { detail: unknown }).detail : null;
+    throw new ApiError(response.status, describe(detail, response.status));
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let newline: number;
+    while ((newline = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      if (line) onEvent(JSON.parse(line) as Record<string, string>);
+    }
+  }
+}
+
 /** Read a stored file (e.g. a CSV to import). */
 export async function fileBlob(path: string): Promise<Blob> {
   const response = await fetch(`/api/flowforge${path}`, { headers: authHeaders(), cache: "no-store" });

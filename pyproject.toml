@@ -35,6 +35,7 @@ warn_return_any = false
 "src/flowforge/accounts/service.py" = ["E501"]  # email wording
 "scripts/demo/generate_demo_data.py" = ["E501"]  # sample names and request bodies
 "src/flowforge/compliance/*.py" = ["E501"]  # SQL and messages shown to people
+"src/flowforge/assistant/*.py" = ["E501"]  # prompt text and summaries shown to the model
 "src/flowforge/bg08_completion/router.py" = ["F403", "F405"]
 "src/flowforge/bg08_final/router.py" = ["F403", "F405"]
 "src/flowforge/bg08_final/service.py" = ["F403", "F405"]

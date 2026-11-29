@@ -324,6 +324,7 @@ RELEASE_MODULES = {
     "flowforge.billing.routes",
     "flowforge.accounts.routes",
     "flowforge.compliance.routes",
+    "flowforge.assistant.routes",
 }
 
 AUTHENTICATED = ""  # mapped, but any active user of the tenant may call it
@@ -504,6 +505,9 @@ POLICY: dict[str, str] = {
     "flowforge.compliance.routes:record_history_tables": "audit.read",
     "flowforge.compliance.routes:export_record_history": "audit.read",
     "flowforge.compliance.routes:verify_record_history": "audit.read",
+    # Krov AI: anyone signed in; its lookups use the person's own permissions.
+    "flowforge.assistant.routes:status": AUTHENTICATED,
+    "flowforge.assistant.routes:chat": AUTHENTICATED,
 }
 
 # Endpoints anyone may call without signing in.

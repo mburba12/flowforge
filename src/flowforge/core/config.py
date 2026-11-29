@@ -61,6 +61,12 @@ class Settings(BaseSettings):
     audit_sealing: str = ""
     # Largest uploaded file, in bytes.
     upload_max_bytes: int = 20 * 1024 * 1024
+    # Krov AI: a local Ollama server (data never leaves this machine). "off" disables it.
+    assistant: str = ""
+    assistant_url: str = "http://host.docker.internal:11434"
+    assistant_model: str = "qwen2.5:7b"
+    # Per person, per hour.
+    assistant_hourly_limit: int = 60
 
     @field_validator("*", mode="before")
     @classmethod

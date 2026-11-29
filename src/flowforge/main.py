@@ -13,6 +13,7 @@ from flowforge.accounts.routes import me as account_me_router
 from flowforge.accounts.routes import public as account_public_router
 from flowforge.accounts.routes import signout as account_signout_router
 from flowforge.api.router import api_router, extended_router
+from flowforge.assistant.routes import router as assistant_router
 from flowforge.billing import router as billing_router
 from flowforge.billing import scheduler as billing_scheduler
 from flowforge.compliance import seals as compliance_seals
@@ -190,6 +191,7 @@ app.include_router(account_public_router)
 app.include_router(account_signout_router)
 app.include_router(account_me_router)
 app.include_router(compliance_router)
+app.include_router(assistant_router)
 app.include_router(api_router)
 app.include_router(extended_router)
 app.include_router(phase1_router)
