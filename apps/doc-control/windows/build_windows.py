@@ -3,7 +3,7 @@
 usage (from the repository root, after `npm run build` in web/ with NEXT_PUBLIC_EDITION=doc-control):
     python apps/doc-control/windows/build_windows.py <build dir> <version> [--clean] [--runtimes-only]
 
-<build dir> must hold dl/ (python-3.12.*-embed-amd64.zip, node-v22.*-win-x64.zip,
+<build dir> must hold samples/ (the example QMS: qms-import-manifest.csv and documents/), dl/ (python-3.12.*-embed-amd64.zip, node-v22.*-win-x64.zip,
 postgresql-16.*-windows-x64-binaries.zip), wheels/ (win_amd64 wheels of the API's
 dependencies) and innosetup/ISCC.exe; docs/ (optional) is copied into the installation.
 The installer is written to <build dir>/out.
@@ -100,7 +100,7 @@ class Build:
 
     def ours(self) -> None:
         stage = self.stage
-        for name in ("app", "web", "launcher", "docs", "licenses", "README-FIRST.txt"):
+        for name in ("app", "web", "launcher", "docs", "samples", "licenses", "README-FIRST.txt"):
             path = stage / name
             if path.is_dir():
                 shutil.rmtree(path)
@@ -126,6 +126,11 @@ class Build:
         log("launcher")
         (stage / "launcher").mkdir()
         shutil.copy2(HERE / "launcher.py", stage / "launcher" / "launcher.py")
+        shutil.copy2(HERE / "evaluation.py", stage / "launcher" / "evaluation.py")
+        samples = self.build / "samples"
+        if not (samples / "qms-import-manifest.csv").exists():
+            raise SystemExit(f"example documents missing: {samples} needs qms-import-manifest.csv and documents/")
+        shutil.copytree(samples, stage / "samples")
         shutil.copy2(HERE.parent / "validation" / "run_validation.py", stage / "launcher" / "run_validation.py")
         subprocess.run([sys.executable, str(HERE / "make_icon.py"), str(stage / "launcher" / "krov-doccontrol.ico")],
                        check=True)

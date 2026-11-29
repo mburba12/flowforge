@@ -5,6 +5,8 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { errorText, get, openFile, post, put, setSignatureHandler, type SignatureRequest } from "./client";
 import { useLoad, usePermissions } from "./hooks";
 import { reloadSecurity, useSecurity } from "./security";
+import { DOC_CONTROL_ONLY } from "@/lib/edition";
+import { type Evaluation, loadEvaluation } from "@/lib/evaluation";
 import { Badge, Card, Notice, Table } from "./ui";
 
 type Compliance = { part11_enabled: boolean; esign_required: boolean; changed_at: string | null; sealing: boolean };
@@ -38,6 +40,11 @@ export function SignatureDialog() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const passwordRef = useRef<HTMLInputElement>(null);
+  const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
+
+  useEffect(() => {
+    if (DOC_CONTROL_ONLY) void loadEvaluation().then(setEvaluation);
+  }, []);
 
   useEffect(() => {
     setSignatureHandler(
@@ -58,6 +65,8 @@ export function SignatureDialog() {
 
   if (!pending) return null;
   const { need } = pending;
+  // Evaluation copy only: the signer is one of the ready-made people, so show their password.
+  const evalUser = evaluation?.users.find((u) => u.email.toLowerCase() === (security?.email ?? "").toLowerCase());
   const close = (token: string | null) => {
     pending.resolve(token);
     setPending(null);
@@ -95,6 +104,16 @@ export function SignatureDialog() {
         <p className="rwMuted small">
           Signed as {security?.email ?? "you"} on {new Date().toLocaleString()}. Your electronic signature is the legally binding equivalent of your handwritten signature.
         </p>
+        {evalUser ? (
+          <div className="evalHint" data-testid="evaluation-password">
+            <span>
+              Evaluation copy: {evalUser.name}&apos;s password is <code>{evalUser.password}</code>
+            </span>
+            <button type="button" className="rwBtn" onClick={() => setPassword(evalUser.password)}>
+              Fill in
+            </button>
+          </div>
+        ) : null}
         <label>
           <span>Password</span>
           <input ref={passwordRef} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required data-testid="signature-password" />

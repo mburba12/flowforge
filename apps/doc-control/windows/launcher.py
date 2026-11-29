@@ -13,7 +13,6 @@ import ctypes
 import json
 import os
 import secrets
-import shutil
 import socket
 import subprocess
 import sys
@@ -216,16 +215,27 @@ def start(open_browser: bool = True, block: bool = True) -> dict:
     if not wait_http(f"http://127.0.0.1:{cfg['api_port']}/api/v1/health", 180):
         stop_all(cfg)
         raise SystemExit(f"The server did not start. See {LOGS / 'api.log'}")
+    if "evaluation" not in cfg:
+        say("First start: setting up the evaluation workspace with the example documents...")
+        import evaluation  # noqa: PLC0415 - only needed once
+
+        try:
+            cfg["evaluation"] = evaluation.create(f"http://127.0.0.1:{cfg['api_port']}", ROOT / "samples")
+        except Exception as exc:  # noqa: BLE001 - reported, then the program stops
+            stop_all(cfg)
+            raise SystemExit(f"Setting up the evaluation workspace failed: {exc}") from exc
+        CONFIG.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
     server = web_server()
     web_env = dict(os.environ, PORT=str(cfg["web_port"]), HOSTNAME="127.0.0.1", NODE_ENV="production",
-                   FLOWFORGE_API_BASE_URL=f"http://127.0.0.1:{cfg['api_port']}")
+                   FLOWFORGE_API_BASE_URL=f"http://127.0.0.1:{cfg['api_port']}",
+                   KDC_EVALUATION=json.dumps(cfg["evaluation"]))
     spawn([NODE, server], web_env, server.parent, "web")
     if not wait_http(url + "/login", 180):
         stop_all(cfg)
         raise SystemExit(f"The web app did not start. See {LOGS / 'web.log'}")
     say("")
     say(f"  Krov Document Control is running at {url}")
-    say("  First time: choose 'Create an account' to make your company workspace.")
+    say("  Choose who you are on the start page; no account is needed.")
     say("  Keep this window open while you work. Close it to stop Krov Document Control.")
     say(f"  Your data: {DATA}")
     say("")
@@ -305,4 +315,3 @@ if __name__ == "__main__":
             say(f"\n  {exc.code}\n")
             input("Press Enter to close.")
         raise
-    _ = shutil  # keep import for future use

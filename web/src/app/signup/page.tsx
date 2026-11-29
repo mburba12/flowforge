@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import { BotCheck } from "@/components/bot-check";
 import { readSession } from "@/lib/session";
 import { clearFragment, finishSignIn, fragmentValues, messageFrom, postJson, readJson } from "@/lib/signin";
-import { HOME, PRODUCT_LOGO, PRODUCT_NAME } from "@/lib/edition";
+import { DOC_CONTROL_ONLY, HOME, PRODUCT_LOGO, PRODUCT_NAME } from "@/lib/edition";
+import { loadEvaluation } from "@/lib/evaluation";
 
 const PLANS = [
   { code: "starter", name: "Starter", price: "$199", detail: "up to 5 people" },
@@ -37,6 +38,8 @@ export default function SignupPage() {
       router.replace(HOME as never);
       return;
     }
+    // Evaluation copy (Windows installer): the workspace is ready-made; no account to create.
+    if (DOC_CONTROL_ONLY) void loadEvaluation().then((e) => e && router.replace("/login" as never));
     // From the website's Sign up page (address fragment, never sent to a server).
     // The address fragment exists only in the browser (after hydration), so it is read here.
     /* eslint-disable react-hooks/set-state-in-effect */

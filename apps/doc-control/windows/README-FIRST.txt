@@ -19,13 +19,17 @@ Getting started
 ---------------
 1. Finish this installer. "Krov Document Control" starts and opens your browser.
    (Later: Start menu > Krov Document Control.) Keep its small window open while you
-   work; closing it stops the program. The first start takes about a minute.
-2. Choose "Create an account" to make your company workspace. You become the Owner.
-3. Settings > Users: add at least one more person with the Approver role. Every approval
-   needs a second person (nobody approves their own work) and an electronic signature
-   (password re-entered).
-4. Document control > Import existing QMS: load your current documents with all their
-   revisions, or start new documents in Documents > New document.
+   work; closing it stops the program. The first start takes a few minutes: it sets up
+   an evaluation workspace with 50 example documents (SOPs, work instructions, forms).
+2. No account is needed. On the start page, choose who you are:
+     Alex Morgan - owner and document author
+     Quinn Rivera - QA approver
+   Every approval needs the other person (nobody approves their own work) and an
+   electronic signature. In this evaluation copy the signature dialog shows the
+   person's password. To switch person, choose Log out.
+3. Try it: open a document, start a revision or a change order as Alex, then log out
+   and approve it as Quinn. Document control > Import existing QMS loads more documents
+   with all their revisions.
 
 Validation (ISO 13485 4.1.6, 21 CFR 11.10(a))
 ---------------------------------------------
@@ -48,6 +52,11 @@ stopped. Uninstalling the program keeps your data.
 
 Included open-source software: Python, PostgreSQL, Node.js (licenses in the "licenses"
 folder of the installation).
+
+The evaluation copy shows its passwords on the screen, so anybody at this computer can
+act as either person. That is right for trying the program, not for real quality
+records: in production every person has their own account and private password
+(21 CFR 11.100, 11.300).
 
 This sample is provided for evaluation. Your organisation remains responsible for its
 procedures, its validation for its intended use and its records.
