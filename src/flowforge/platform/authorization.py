@@ -58,7 +58,7 @@ CATALOG: dict[str, str] = {
     "documents.upload": "Upload files (invoices, receipts, contracts) in any section",
     # connections
     "account.billing.read": "See the workspace's usage, estimated bill and invoices",
-    "account.billing.manage": "Add or remove the card on file and pay invoices",
+    "account.billing.manage": "Change the plan, add or remove the card on file and pay invoices",
     "banking.read": "See bank accounts, balances and transactions",
     "banking.import": "Import bank statements and refresh bank feeds",
     "banking.connect": "Connect and disconnect bank accounts",
@@ -484,7 +484,7 @@ POLICY: dict[str, str] = {
     "flowforge.connect.status:connection_status": AUTHENTICATED,
     # billing & usage, preferences
     "flowforge.billing.routes:summary": "account.billing.read",
-    "flowforge.billing.routes:calculator": "account.billing.read",
+    "flowforge.billing.routes:change_plan": "account.billing.manage",
     "flowforge.billing.routes:add_card": "account.billing.manage",
     "flowforge.billing.routes:complete_card": "account.billing.manage",
     "flowforge.billing.routes:remove_card": "account.billing.manage",

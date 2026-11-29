@@ -1,5 +1,6 @@
-"""Usage billing: prices at a 70% margin, monthly invoices emailed to owners, automatic
-card charges 3 business days later (Stripe replaced by a mock), metering, preferences."""
+"""Billing: monthly plans (Starter, Business, Enterprise) invoiced on the 1st and emailed to
+owners, automatic card charges 3 business days later (Stripe replaced by a mock), plan
+limits (people, Krov AI questions), usage metering for our own costs, preferences."""
 
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
@@ -10,7 +11,7 @@ from urllib.parse import parse_qs
 import httpx
 import pytest
 
-from flowforge.billing import metering, scheduler
+from flowforge.billing import metering, plans, scheduler
 from flowforge.billing.pricing import Usage, add_business_days, quote
 from flowforge.connect import http as provider_http
 from flowforge.core.config import settings
@@ -114,6 +115,9 @@ def test_three_business_days_skip_weekends_and_bank_holidays() -> None:
 
 
 async def _seed_november(h: Harness) -> None:
+    # A customer since before November, on Starter: a full month on the plan.
+    await h.call("PUT", "/api/v1/account-billing/plan", json={"plan": "starter"})
+    await h.sql("UPDATE tenants SET created_at = '2026-10-01' WHERE id = :t", t=h.tenant_id)
     for day in range(1, 31):
         await h.sql(
             "INSERT INTO usage_days (tenant_id, day, storage_bytes, requests, bank_accounts, measured_at)"
@@ -159,14 +163,15 @@ async def test_month_end_invoice_email_and_automatic_charge(
     invoice = next(i for i in summary["invoices"] if i["period_start"] == "2026-11-01")
     assert invoice["status"] == "open"
     assert invoice["charge_on"] == "2026-12-04"
-    expected = quote(Usage(Decimal("0.3"), 30_000, Decimal(1)))["total"]
+    expected = "199.00"  # Starter, the default plan
     assert invoice["total"] == expected
+    assert invoice["lines"][0]["description"] == "Starter plan"
     assert invoice["emailed_to"].startswith("owner-")
 
     mails = [
         p.read_text(encoding="utf-8", errors="replace") for p in (tmp_path / "outbox").glob("*.eml")
     ]
-    mail = next(m for m in mails if invoice["number"] in m)
+    mail = next(m for m in mails if invoice["number"] in m).replace("=\n", "")  # soft line breaks
     assert "Visa ending in 4242" in mail
     assert "Friday, December 4, 2026" in mail
     assert "3 business days" in mail
@@ -250,12 +255,57 @@ async def test_requests_are_metered_but_imports_and_sync_are_free(harness: Harne
     assert rows[0][0] >= 3
 
 
-async def test_calculator_and_preferences(harness: Harness) -> None:
+def test_first_month_is_charged_from_the_day_the_account_opened() -> None:
+    nov = (date(2026, 11, 1), date(2026, 11, 30))
+    assert plans.share_of_month(*nov, date(2026, 10, 3)) == 1
+    assert plans.share_of_month(*nov, date(2026, 11, 16)) == Decimal(15) / 30
+    bill = plans.bill(plans.PLANS["business"], Usage(Decimal("0.5"), 60_000, Decimal(0)), Decimal(15) / 30)
+    assert bill["total"] == "249.50" and "part of the month" in bill["lines"][0]["description"]
+    assert Decimal(bill["profit"]) > 0
+
+
+async def test_plans_people_limit_and_changing_plan(harness: Harness) -> None:
     h = harness
-    bill = await h.post(
-        "/api/v1/account-billing/calculator", json={"storage_gb": "0.3", "requests": 40000}
-    )
-    assert bill["total"] == "6.94"
+    # Test workspaces start on Enterprise; real sign-ups on the plan they picked (Starter by default).
+    await h.call("PUT", "/api/v1/account-billing/plan", json={"plan": "starter"})
+    summary = await h.call("GET", "/api/v1/account-billing/summary")
+    assert summary["plan"]["code"] == "starter" and summary["plan"]["price"] == "199.00"
+    assert [p["name"] for p in summary["plans"]] == ["Starter", "Business", "Enterprise"]
+    # Only the owner changes the plan.
+    await h.call("PUT", "/api/v1/account-billing/plan", json={"plan": "business"}, as_approver=True, expect=403)
+    await h.call("PUT", "/api/v1/account-billing/plan", json={"plan": "gold"}, expect=422)
+
+    # Starter includes 5 people.
+    people = summary["used"]["people"]
+    for n in range(5 - people):
+        await h.post("/api/v1/users", json={"email": f"p{n}-{h.tenant_id.hex[:6]}@example.com", "display_name": f"P{n}", "password": "Person-pass-1234"})
+    extra = {"email": f"extra-{h.tenant_id.hex[:6]}@example.com", "display_name": "Extra", "password": "Person-pass-1234"}
+    refused = await h.client.post("/api/v1/users", json=extra, headers=h.owner)
+    assert refused.status_code == 409 and "Starter plan includes up to 5 people" in refused.text
+    changed = await h.call("PUT", "/api/v1/account-billing/plan", json={"plan": "business"})
+    assert changed["plan"]["name"] == "Business"
+    await h.post("/api/v1/users", json=extra)
+    # Six people do not fit Starter any more.
+    back = await h.client.put("/api/v1/account-billing/plan", json={"plan": "starter"}, headers=h.owner)
+    assert back.status_code == 409 and "up to 5 people" in back.text
+
+
+async def test_krov_ai_questions_per_month(harness: Harness) -> None:
+    h = harness
+    await h.call("PUT", "/api/v1/account-billing/plan", json={"plan": "starter"})
+    allowed, plan = await plans.ai_question_allowed(h.tenant_id)
+    assert allowed and plan.ai_questions == 500
+    await plans.count_ai_question(h.tenant_id)
+    today = datetime.now(UTC).date()
+    used = await h.sql("SELECT ai_questions FROM usage_days WHERE tenant_id = :t AND day = :d", t=h.tenant_id, d=today)
+    assert used[0][0] == 1
+    await h.sql("UPDATE usage_days SET ai_questions = 500 WHERE tenant_id = :t AND day = :d", t=h.tenant_id, d=today)
+    allowed, _ = await plans.ai_question_allowed(h.tenant_id)
+    assert not allowed
+
+
+async def test_preferences(harness: Harness) -> None:
+    h = harness
     assert (await h.call("GET", "/api/v1/me/preferences")) == {"hidden": []}
     saved = await h.call(
         "PUT", "/api/v1/me/preferences", json={"hidden": ["nav:crm", "home:quick", "nav:crm"]}

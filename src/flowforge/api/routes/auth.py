@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from flowforge.accounts.models import UserMfa
 from flowforge.accounts.policy import bootstrap_allowed
 from flowforge.accounts.service import check_bot, send_verification
+from flowforge.billing import plans
 from flowforge.core.security import (
     create_access_token,
     create_mfa_challenge,
@@ -99,6 +100,10 @@ async def bootstrap(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")  # sign up at /signup
     ratelimit.check(f"signup:{ratelimit.client_address(request)}", *SIGNUP_LIMIT)
     tenant, user = await _create_workspace(db, body)
+    # Test workspaces only (bootstrap is off in production): room for every test's people.
+    await enter_tenant_context(db, tenant.id, user.id)
+    await plans.set_plan(db, tenant.id, "enterprise")
+    await db.commit()
     return TokenResponse(access_token=create_access_token(str(user.id), str(tenant.id)))
 
 
@@ -140,6 +145,7 @@ async def signup(
         ),
     )
     await enter_tenant_context(db, tenant.id, user.id)
+    await plans.set_plan(db, tenant.id, plans.plan_named(body.plan).code)
     await send_verification(db, user)
     await db.commit()
     return SignupResponse(

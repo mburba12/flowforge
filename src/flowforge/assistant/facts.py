@@ -139,8 +139,8 @@ async def inventory(get: Get, q: str) -> list[str]:
                     {"field": "product_id", "value": p["id"], "limit": 50},
                 )
             )
-            on_hand = sum(Decimal(str(s.get("on_hand") or 0)) for s in stock)
-            reserved = sum(Decimal(str(s.get("reserved") or 0)) for s in stock)
+            on_hand = sum((Decimal(str(s.get("on_hand") or 0)) for s in stock), Decimal(0))
+            reserved = sum((Decimal(str(s.get("reserved") or 0)) for s in stock), Decimal(0))
             lines.append(
                 f"Product {p.get('sku')} {p.get('name')}: on hand {on_hand.normalize():f}, reserved {reserved.normalize():f}, "
                 f"in {len(stock)} location(s); price {money(p.get('sales_price'))}, standard cost {money(p.get('standard_cost'))}."
@@ -153,7 +153,7 @@ async def inventory(get: Get, q: str) -> list[str]:
         f"Products on file: {products.get('total', 0)}; stock lines: {stock.get('total', 0)}."
     )
     if rows and not lines[:-1]:
-        total = sum(Decimal(str(r.get("on_hand") or 0)) for r in rows)
+        total = sum((Decimal(str(r.get("on_hand") or 0)) for r in rows), Decimal(0))
         zero = sum(1 for r in rows if Decimal(str(r.get("on_hand") or 0)) <= 0)
         lines.append(
             f"Units on hand (first {len(rows)} stock lines): {total.normalize():f}; lines at zero: {zero}."

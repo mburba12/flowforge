@@ -65,7 +65,9 @@ async def _tenants() -> list[Tenant]:
                         Tenant.status == "active",
                         # Demo companies for website visitors are never billed.
                         Tenant.id.not_in(
-                            select(literal_column("demo_tenant_id")).select_from(text("demo_workspaces"))
+                            select(literal_column("demo_tenant_id")).select_from(
+                                text("demo_workspaces")
+                            )
                         ),
                     )
                 )

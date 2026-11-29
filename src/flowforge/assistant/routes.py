@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from flowforge.billing import plans
 from flowforge.core.config import settings
 from flowforge.core.security import Principal, current_principal
 
@@ -81,6 +82,14 @@ async def chat(body: ChatIn, request: Request, p: P) -> StreamingResponse:
         raise HTTPException(429, f"{NAME} is still answering your previous question")
     if _rate_limited(user):
         raise HTTPException(429, f"You've asked {NAME} a lot this hour. Please try again later.")
+    allowed, plan = await plans.ai_question_allowed(p.tenant_id)
+    if not allowed:
+        raise HTTPException(
+            429,
+            f"Your company has used this month's {plan.ai_questions:,} {NAME} questions on the"
+            f" {plan.name} plan. A larger plan includes more (Billing & usage).",
+        )
+    await plans.count_ai_question(p.tenant_id)
     token = request.headers.get("authorization", "")
     question = body.messages[-1].content
     earlier = [m.content for m in body.messages[:-1] if m.role == "user"][-1:]

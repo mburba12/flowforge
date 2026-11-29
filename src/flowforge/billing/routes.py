@@ -18,9 +18,8 @@ from flowforge.db.session import get_tenant_db
 from flowforge.platform.models import Tenant, User
 from flowforge.platform.services import record_change
 
-from . import invoices, mailer, stripe
+from . import invoices, mailer, plans, stripe
 from .models import BillingAccount, BillingInvoice, UserPreferences
-from .pricing import Usage, current_rates, quote
 
 router = APIRouter(prefix="/api/v1/account-billing", tags=["billing"])
 prefs_router = APIRouter(prefix="/api/v1/me", tags=["preferences"])
@@ -50,13 +49,8 @@ async def summary(db: D, p: P) -> dict[str, Any]:
     today = datetime.now(UTC).date()
     start, end = invoices.month_bounds(today)
     so_far = await invoices.usage_for(db, p.tenant_id, start, today)
-    elapsed = (today - start).days + 1
-    days = (end - start).days + 1
-    projected = Usage(
-        storage_gb_months=so_far.storage_gb_months,
-        requests=round(so_far.requests * days / elapsed),
-        bank_account_months=so_far.bank_account_months,
-    )
+    plan = await plans.plan_of(db, p.tenant_id)
+    joined = tenant.created_at.date() if tenant and tenant.created_at else None
     rows = (
         await db.scalars(
             select(BillingInvoice)
@@ -67,14 +61,17 @@ async def summary(db: D, p: P) -> dict[str, Any]:
     ).all()
     return {
         "exempt": bool(tenant and invoices.exempt(tenant)),
-        "rates": current_rates().public(),
-        "card": _card(await _account(db, p.tenant_id)),
-        "month": {"start": start.isoformat(), "end": end.isoformat(), "today": today.isoformat()},
-        "so_far": {
+        "plan": plan.view(),
+        "plans": [x.view() for x in plans.PLANS.values()],
+        "used": {
+            "people": await plans.active_people(db, p.tenant_id),
             "storage_gb": str(so_far.storage_gb_months.quantize(Decimal("0.0001"))),
+            "ai_questions": await plans.ai_questions(db, p.tenant_id, start, today),
             "requests": so_far.requests,
         },
-        "estimate": quote(projected),
+        "card": _card(await _account(db, p.tenant_id)),
+        "month": {"start": start.isoformat(), "end": end.isoformat(), "today": today.isoformat()},
+        "estimate": plans.bill(plan, so_far, plans.share_of_month(start, end, joined)),
         "invoices": [invoices.invoice_view(i) for i in rows],
         "payments_ready": stripe.configured(),
         "email_ready": mailer.configured(),
@@ -82,15 +79,36 @@ async def summary(db: D, p: P) -> dict[str, Any]:
     }
 
 
-class CalculatorInput(BaseModel):
-    storage_gb: Decimal = Field(ge=0, le=100_000)
-    requests: int = Field(ge=0, le=1_000_000_000)
-    bank_accounts: Decimal = Field(default=Decimal(0), ge=0, le=10_000)
+class PlanChoice(BaseModel):
+    plan: str = Field(min_length=3, max_length=20)
 
 
-@router.post("/calculator")
-async def calculator(body: CalculatorInput, p: P) -> dict[str, Any]:
-    return quote(Usage(body.storage_gb, body.requests, body.bank_accounts))
+@router.put("/plan")
+async def change_plan(body: PlanChoice, db: D, p: P) -> dict[str, Any]:
+    """Switch plans; the invoice on the 1st charges the plan in effect then."""
+    chosen = plans.PLANS.get(body.plan.strip().lower())
+    if chosen is None:
+        raise HTTPException(422, "Choose Starter, Business or Enterprise.")
+    people = await plans.active_people(db, p.tenant_id)
+    if people > chosen.users:
+        raise HTTPException(
+            409,
+            f"The {chosen.name} plan includes up to {chosen.users} people and this workspace has"
+            f" {people}. Deactivate people first, or choose a larger plan.",
+        )
+    before = (await plans.plan_of(db, p.tenant_id)).code
+    await plans.set_plan(db, p.tenant_id, chosen.code)
+    await record_change(
+        db,
+        p.tenant_id,
+        p.user_id,
+        "plan_changed",
+        "billing_account",
+        str(p.tenant_id),
+        {"from": before, "to": chosen.code},
+    )
+    await db.commit()
+    return {"plan": chosen.view()}
 
 
 class CardSetup(BaseModel):

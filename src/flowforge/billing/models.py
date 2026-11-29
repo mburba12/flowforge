@@ -32,6 +32,8 @@ class BillingAccount(_Tenant, Base):
     authorized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     authorized_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     pending_checkout_session: Mapped[str | None] = mapped_column(String(120))
+    # starter | business | enterprise (billing/plans.py); migration ff_billing_002
+    plan: Mapped[str] = mapped_column(String(20), default="starter", server_default="starter")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -41,6 +43,7 @@ class UsageDay(_Tenant, Base):
     storage_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
     requests: Mapped[int] = mapped_column(Integer, default=0)
     bank_accounts: Mapped[int] = mapped_column(Integer, default=0)
+    ai_questions: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     measured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

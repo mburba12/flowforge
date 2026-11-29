@@ -16,7 +16,8 @@ from flowforge.platform.models import Role, Tenant, User, UserRole
 
 from . import mailer, stripe
 from .models import BillingAccount, BillingInvoice, UsageDay
-from .pricing import GB, Usage, add_business_days, quote
+from .plans import bill, plan_of, share_of_month
+from .pricing import GB, Usage, add_business_days
 
 CHARGE_AFTER_BUSINESS_DAYS = 3
 MAX_CHARGE_ATTEMPTS = 3
@@ -101,7 +102,12 @@ async def issue_invoice(
     )
     if has_usage is None:
         return None
-    priced = quote(await usage_for(db, tenant.id, start, end))
+    joined = tenant.created_at.date() if tenant.created_at else None
+    share = share_of_month(start, end, joined)
+    if share <= 0:
+        return None
+    plan = await plan_of(db, tenant.id)
+    priced = bill(plan, await usage_for(db, tenant.id, start, end), share)
     invoice = BillingInvoice(
         tenant_id=tenant.id,
         number=f"KWA-{start:%Y%m}-{str(tenant.id)[:6].upper()}",
@@ -161,7 +167,7 @@ def invoice_email(
         "",
         payment,
         "",
-        "You pay only for what you use: storage and activity. Moving your data in and keeping it in sync are free.",
+        "Every plan includes every feature. Moving your data in and keeping it in sync are free.",
         "Questions? Reply to this email.",
     ]
     table = "".join(
@@ -172,11 +178,11 @@ def invoice_email(
     html_body = f"""<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;color:#0f172a">
 <h2 style="margin:0 0 4px">Krov WorkAgent</h2>
 <p style="margin:0 0 16px;color:#555">Invoice {html.escape(invoice.number)} &middot; {html.escape(tenant.name)}</p>
-<p>Usage from {invoice.period_start:%B %d, %Y} to {invoice.period_end:%B %d, %Y}.</p>
+<p>Your plan from {invoice.period_start:%B %d, %Y} to {invoice.period_end:%B %d, %Y}.</p>
 <table style="width:100%;border-collapse:collapse;border-top:1px solid #ddd;border-bottom:1px solid #ddd">{table}</table>
 <p style="font-size:18px"><b>Total due: {_money(invoice.total)}</b> ({invoice.currency.upper()})</p>
 <p style="background:#f1f5f9;padding:12px;border-radius:8px"><b>{html.escape(payment)}</b></p>
-<p style="color:#555;font-size:13px">You pay only for what you use: storage and activity. Moving your data in and keeping it in sync are free.</p>
+<p style="color:#555;font-size:13px">Every plan includes every feature. Moving your data in and keeping it in sync are free.</p>
 </div>"""
     return subject, "\n".join(line for line in text_lines if line is not None), html_body
 

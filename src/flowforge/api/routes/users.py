@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from flowforge.accounts.service import require_verified_email
+from flowforge.billing import plans
 from flowforge.core.security import Principal, current_principal, hash_password_async
 from flowforge.db.session import get_tenant_db
 from flowforge.platform.authorization import CATALOG, STANDARD_ROLES, load_access
@@ -97,9 +98,21 @@ async def list_users(p: P, db: D) -> list[dict[str, object]]:
     return [await _user_view(db, user) for user in users]
 
 
+async def _check_seats(db: AsyncSession, tenant_id: UUID) -> None:
+    """Each plan includes a number of people (billing/plans.py)."""
+    plan = await plans.plan_of(db, tenant_id)
+    if await plans.active_people(db, tenant_id) >= plan.users:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"Your {plan.name} plan includes up to {plan.users} people. Choose a larger plan in"
+            " Billing & usage, or deactivate someone first.",
+        )
+
+
 @router.post("/users", status_code=201)
 async def create_user(body: UserCreate, p: P, db: D) -> dict[str, object]:
     await require_verified_email(db, p.user_id)
+    await _check_seats(db, p.tenant_id)
     roles = [await _role_by_name(db, p.tenant_id, name) for name in dict.fromkeys(body.roles)]
     user = User(
         tenant_id=p.tenant_id,
@@ -140,6 +153,8 @@ async def update_user(user_id: UUID, body: UserUpdate, p: P, db: D) -> dict[str,
     if body.is_active is not None:
         if user.id == p.user_id and not body.is_active:
             raise HTTPException(status.HTTP_409_CONFLICT, "You cannot deactivate your own account")
+        if body.is_active and not user.is_active:
+            await _check_seats(db, p.tenant_id)
         user.is_active = body.is_active
         changes["is_active"] = body.is_active
     await record_change(db, p.tenant_id, p.user_id, "updated", "user", str(user.id), changes)
